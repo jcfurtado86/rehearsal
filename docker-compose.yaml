@@ -42,9 +42,14 @@ services:
   # BACKEND SERVICES
   manager:
     restart: unless-stopped
-    image: ghcr.io/leia-org/leia-manager:latest
+    build:
+      context: ./leia-designer-backend
+      args:
+        - NODE_TLS_REJECT_UNAUTHORIZED=0
     container_name: manager
     environment:
+      - NODE_TLS_REJECT_UNAUTHORIZED=0
+      - NPM_CONFIG_STRICT_SSL=false
       - MONGO_URI=mongodb://${MONGO_USERNAME}:${MONGO_PASSWORD}@mongodb-catalog:27017/catalog?authSource=admin
       - FRONTEND_URL=${FRONTEND_URL_PUBLIC}
       - NODE_ENV=${NODE_ENV}
@@ -64,9 +69,14 @@ services:
 
   workbench-back:
     restart: unless-stopped
-    image: ghcr.io/leia-org/leia-workbench-back:latest
+    build:
+      context: ./leia-workbench-backend
+      args:
+        - NODE_TLS_REJECT_UNAUTHORIZED=0
     container_name: workbench-back
     environment:
+      - NODE_TLS_REJECT_UNAUTHORIZED=0
+      - NPM_CONFIG_STRICT_SSL=false
       - MONGO_URI=mongodb://${MONGO_USERNAME}:${MONGO_PASSWORD}@mongodb-workbench:27017/workbench?authSource=admin
       - FRONTEND_URL=${FRONTEND_URL_PRIVATE}
       - RUNNER_URL=${RUNNER_URL}
@@ -85,9 +95,14 @@ services:
 
   runner:
     restart: unless-stopped
-    image: ghcr.io/leia-org/leia-runner:latest
+    build:
+      context: ./leia-runner
+      args:
+        - NODE_TLS_REJECT_UNAUTHORIZED=0
     container_name: runner
     environment:
+      - NODE_TLS_REJECT_UNAUTHORIZED=0
+      - NPM_CONFIG_STRICT_SSL=false
       - REDIS_URL=redis://redis:6379
       - NODE_ENV=${NODE_ENV}
       - PORT=80
@@ -105,9 +120,13 @@ services:
   # FRONTEND SERVICES
   workbench-front-public:
     restart: unless-stopped
-    image: ghcr.io/leia-org/leia-workbench-front-public:latest
+    build:
+      context: ./leia-designer-frontend
+      args:
+        - NODE_TLS_REJECT_UNAUTHORIZED=0
     container_name: workbench-front-public
     environment:
+      - NODE_TLS_REJECT_UNAUTHORIZED=0
       - PORT=3000
       - NODE_ENV=${NODE_ENV}
     ports:
@@ -117,9 +136,13 @@ services:
 
   workbench-front-private:
     restart: unless-stopped
-    image: ghcr.io/leia-org/leia-workbench-front-private:latest
+    build:
+      context: ./leia-workbench-frontend
+      args:
+        - NODE_TLS_REJECT_UNAUTHORIZED=0
     container_name: workbench-front-private
     environment:
+      - NODE_TLS_REJECT_UNAUTHORIZED=0
       - PORT=3000
       - NODE_ENV=${NODE_ENV}
     ports:

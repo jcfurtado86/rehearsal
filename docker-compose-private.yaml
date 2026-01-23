@@ -28,9 +28,14 @@ services:
   # BACKEND SERVICES
   workbench-back:
     restart: unless-stopped
-    image: ghcr.io/leia-org/leia-workbench-back:latest
+    build:
+      context: ./leia-workbench-backend
+      args:
+        - NODE_TLS_REJECT_UNAUTHORIZED=0
     container_name: workbench-back-private
     environment:
+      - NODE_TLS_REJECT_UNAUTHORIZED=0
+      - NPM_CONFIG_STRICT_SSL=false
       - MONGO_URI=mongodb://${MONGO_USERNAME}:${MONGO_PASSWORD}@mongodb-workbench:27017/workbench?authSource=admin
       - FRONTEND_URL=${FRONTEND_URL_PRIVATE}
       - RUNNER_URL=${RUNNER_URL}
@@ -49,9 +54,14 @@ services:
 
   runner:
     restart: unless-stopped
-    image: ghcr.io/leia-org/leia-runner:latest
+    build:
+      context: ./leia-runner
+      args:
+        - NODE_TLS_REJECT_UNAUTHORIZED=0
     container_name: runner-private
     environment:
+      - NODE_TLS_REJECT_UNAUTHORIZED=0
+      - NPM_CONFIG_STRICT_SSL=false
       - REDIS_URL=redis://redis:6379
       - NODE_ENV=${NODE_ENV}
       - PORT=80
@@ -69,9 +79,13 @@ services:
   # FRONTEND SERVICES
   workbench-front-private:
     restart: unless-stopped
-    image: ghcr.io/leia-org/leia-workbench-front-private:latest
+    build:
+      context: ./leia-workbench-frontend
+      args:
+        - NODE_TLS_REJECT_UNAUTHORIZED=0
     container_name: workbench-front-private
     environment:
+      - NODE_TLS_REJECT_UNAUTHORIZED=0
       - PORT=3000
       - NODE_ENV=${NODE_ENV}
     ports:
