@@ -29,6 +29,16 @@ The LEIA system consists of 5 main components:
    docker-compose up -d
    ```
 
+## Data Seeding
+
+To quickly populate the system with development data (Personas, Behaviours, Problems, and an Experiment), you can use the provided seed script:
+
+```bash
+node scripts/seed_dev_data.js
+```
+
+For more details on how Agents (LEIAs) are structured and managed, see [AGENTS.md](./AGENTS.md).
+
 ## Configuration Files
 
 ### Full System
