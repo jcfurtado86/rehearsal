@@ -30,4 +30,9 @@ export const AvatarScene: React.FC<AvatarSceneProps> = React.memo(({
             </div>
         </AvatarErrorBoundary>
     );
+}, (prevProps, nextProps) => {
+    return (
+        prevProps.isLeiaSpeaking === nextProps.isLeiaSpeaking &&
+        prevProps.audioStream?.id === nextProps.audioStream?.id
+    );
 });

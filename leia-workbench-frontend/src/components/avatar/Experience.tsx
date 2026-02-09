@@ -30,4 +30,9 @@ export const Experience = React.memo(function Experience({
             </mesh>
         </>
     );
+}, (prevProps, nextProps) => {
+    return (
+        prevProps.isLeiaSpeaking === nextProps.isLeiaSpeaking &&
+        prevProps.audioStream?.id === nextProps.audioStream?.id
+    );
 });

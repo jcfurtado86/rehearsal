@@ -25,8 +25,14 @@ export const Avatar = React.memo(function Avatar({
     // Load 3D model
     const { scene } = useGLTF("/models/674d75af3c0313725248ed0d.glb");
 
-    // Clone scene to avoid shared state issues
-    const clone = useMemo(() => SkeletonUtils.clone(scene), [scene]);
+    // Clone scene once per component instance to avoid shared state issues
+    const cloneRef = useRef<THREE.Group | null>(null);
+    const clone = useMemo(() => {
+        if (!cloneRef.current && scene) {
+            cloneRef.current = SkeletonUtils.clone(scene);
+        }
+        return cloneRef.current ?? scene;
+    }, [scene]);
     const { nodes, materials } = useGraph(clone) as { nodes: any; materials: any };
 
     // Load animation
@@ -63,6 +69,10 @@ export const Avatar = React.memo(function Avatar({
     // Track if morph targets are currently active (non-zero)
     const morphsActiveRef = useRef(false);
     const lastStreamRef = useRef<MediaStream | null>(null);
+    const morphStateRef = useRef<Map<string, number>>(new Map());
+    const lastHeadUuidRef = useRef<string | null>(null);
+    const lastTeethUuidRef = useRef<string | null>(null);
+    const animationTimeRef = useRef(0);
 
     // Smoothing configuration - faster for consonants, slower for vowels
     const smoothingFast = 0.25;
@@ -95,14 +105,17 @@ export const Avatar = React.memo(function Avatar({
         console.log("[Avatar] Speaking state changed:", isLeiaSpeaking, "Stream:", audioStream?.id);
     }, [isLeiaSpeaking, audioStream]);
 
-    // Initialize idle animation
+    // Initialize idle animation with preserved time
     useEffect(() => {
         const idleAction = actions["Idle"];
         if (idleAction) {
-            idleAction.reset().fadeIn(0.5).play();
+            idleAction.reset();
+            idleAction.time = animationTimeRef.current;
+            idleAction.fadeIn(0.5).play();
         }
         return () => {
             if (idleAction) {
+                animationTimeRef.current = idleAction.time;
                 idleAction.fadeOut(0.5);
             }
         };
@@ -142,6 +155,26 @@ export const Avatar = React.memo(function Avatar({
         const teethNode = nodes.Wolf3D_Teeth;
 
         if (!headNode || !teethNode) return;
+
+        const nodesChanged =
+            headNode?.uuid !== lastHeadUuidRef.current ||
+            teethNode?.uuid !== lastTeethUuidRef.current;
+
+        if (nodesChanged) {
+            Object.entries(headNode.morphTargetDictionary ?? {}).forEach(([key, headIndex]) => {
+                const savedValue = morphStateRef.current.get(key);
+                if (savedValue !== undefined && headNode.morphTargetInfluences) {
+                    headNode.morphTargetInfluences[headIndex] = savedValue;
+                }
+                const teethIndex = teethNode.morphTargetDictionary?.[key];
+                if (savedValue !== undefined && teethIndex !== undefined && teethNode.morphTargetInfluences) {
+                    teethNode.morphTargetInfluences[teethIndex] = savedValue;
+                }
+            });
+
+            lastHeadUuidRef.current = headNode.uuid;
+            lastTeethUuidRef.current = teethNode.uuid;
+        }
 
         // Check if we should animate (speaking or stream connected)
         const shouldAnimate = isLeiaSpeaking && lipsyncManager.isMediaStreamConnected();
@@ -215,6 +248,20 @@ export const Avatar = React.memo(function Avatar({
                 morphsActiveRef.current = false;
             }
         }
+
+        if (actions["Idle"]) {
+            animationTimeRef.current = actions["Idle"].time;
+        }
+
+        if (headNode.morphTargetDictionary) {
+            Object.keys(headNode.morphTargetDictionary).forEach((key) => {
+                const headIndex = headNode.morphTargetDictionary[key];
+                const currentValue = headNode.morphTargetInfluences?.[headIndex];
+                if (currentValue !== undefined) {
+                    morphStateRef.current.set(key, currentValue);
+                }
+            });
+        }
     });
 
     return (
@@ -283,6 +330,18 @@ export const Avatar = React.memo(function Avatar({
                 morphTargetInfluences={nodes.Wolf3D_Teeth.morphTargetInfluences}
             />
         </group>
+    );
+}, (prevProps, nextProps) => {
+    const prevPosition = prevProps.position ?? [0, -3.5, 5];
+    const nextPosition = nextProps.position ?? [0, -3.5, 5];
+
+    return (
+        prevProps.isLeiaSpeaking === nextProps.isLeiaSpeaking &&
+        prevProps.audioStream?.id === nextProps.audioStream?.id &&
+        prevPosition[0] === nextPosition[0] &&
+        prevPosition[1] === nextPosition[1] &&
+        prevPosition[2] === nextPosition[2] &&
+        (prevProps.scale ?? 3) === (nextProps.scale ?? 3)
     );
 });
 
