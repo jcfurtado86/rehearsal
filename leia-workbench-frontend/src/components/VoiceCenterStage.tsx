@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { AvatarScene } from "./avatar/AvatarScene";
 import { AudioVisualizer } from "./AudioVisualizer";
+import { connectMediaStreamToLipsync, disconnectMediaStream } from "../lib/lipsync";
 
 interface VoiceCenterStageProps {
     isLeiaSpeaking: boolean;
@@ -25,6 +26,22 @@ export const VoiceCenterStage: React.FC<VoiceCenterStageProps> = React.memo(({
     onToggleMute,
     onEndSession,
 }) => {
+    const lastStreamRef = useRef<MediaStream | null>(null);
+
+    useEffect(() => {
+        if (audioStream && audioStream !== lastStreamRef.current) {
+            connectMediaStreamToLipsync(audioStream);
+            lastStreamRef.current = audioStream;
+        }
+
+        return () => {
+            if (lastStreamRef.current) {
+                disconnectMediaStream();
+                lastStreamRef.current = null;
+            }
+        };
+    }, [audioStream]);
+
     // Determine the current state for visual feedback
     const getStatusText = () => {
         if (!isConnected) return "Connecting...";
@@ -44,7 +61,7 @@ export const VoiceCenterStage: React.FC<VoiceCenterStageProps> = React.memo(({
         <div className="relative flex-1 flex flex-col items-center justify-center overflow-hidden bg-[#2d2d2d]">
             {/* 3D Avatar Container */}
             <div className="absolute inset-0 z-0">
-                <AvatarScene isLeiaSpeaking={isLeiaSpeaking} audioStream={audioStream} />
+                <AvatarScene />
             </div>
 
             {/* Persona Name Label */}

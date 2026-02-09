@@ -1,38 +1,18 @@
 import React from "react";
 import { Environment, useTexture } from "@react-three/drei";
 import { Avatar } from "./Avatar";
-import { useThree } from "@react-three/fiber";
 
-interface ExperienceProps {
-    isLeiaSpeaking?: boolean;
-    audioStream?: MediaStream | null;
-}
-
-export const Experience = React.memo(function Experience({
-    isLeiaSpeaking,
-    audioStream,
-}: ExperienceProps) {
+export function Experience() {
     const texture = useTexture("/textures/avatarBackground.jpg");
-    const viewport = useThree((state) => state.viewport);
 
     return (
         <>
-            <Avatar
-                position={[0, -5, 5]}
-                scale={3}
-                isLeiaSpeaking={isLeiaSpeaking}
-                audioStream={audioStream}
-            />
+            <Avatar position={[0, -5, 5]} scale={3} />
             <Environment preset="sunset" />
-            <mesh>
-                <planeGeometry args={[viewport.width, viewport.height]} />
+            <mesh position={[0, 0, -2]}>
+                <planeGeometry args={[20, 20]} />
                 <meshBasicMaterial map={texture} />
             </mesh>
         </>
     );
-}, (prevProps, nextProps) => {
-    return (
-        prevProps.isLeiaSpeaking === nextProps.isLeiaSpeaking &&
-        prevProps.audioStream?.id === nextProps.audioStream?.id
-    );
-});
+}
