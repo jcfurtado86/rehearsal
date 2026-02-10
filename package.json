@@ -6,8 +6,7 @@
     "seed:dev": "node ./scripts/seed_dev_data.js"
   },
   "dependencies": {
-    "axios": "^1.4.0",
     "dotenv": "^16.0.0",
-    "wawa-lipsync": "^0.0.2"
+    "axios": "^1.4.0"
   }
 }

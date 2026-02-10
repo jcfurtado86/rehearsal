@@ -1,25 +1,16 @@
-import React, { useEffect, useRef } from 'react'
-import { motion } from 'framer-motion'
-import { Mic, MicOff, Circle } from 'lucide-react'
-import { useAudio } from '@/contexts/audio-context'
-import { useAvatar } from '@/contexts/avatar-context'
-import { AvatarScene } from '@/components/avatar/AvatarScene'
-import { AudioVisualizer } from './audio-visualizer'
-import { lipsyncManager } from '@/lib/lipsync'
-import { cn } from '@/lib/utils'
+import { Mic, MicOff, Volume2, Wifi, WifiOff } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { AudioVisualizer } from "./audio-visualizer"
+import { AvatarScene } from "@/components/avatar/AvatarScene"
+import { useAudio } from "@/contexts/audio-context"
+import { useAvatar } from "@/contexts/avatar-context"
+import { motion, AnimatePresence } from "framer-motion"
+import { useEffect, useRef } from "react"
+import { lipsyncManager } from "@/lib/lipsync"
 
 export function AvatarPanel() {
-    const {
-        isMuted,
-        isConnected,
-        toggleMute,
-        leiaAudioStream,
-        userAudioStream,
-        audioElementRef,
-        isLeiaSpeaking,
-    } = useAudio()
-
-    const { emotion, scenarioTitle } = useAvatar()
+    const { isMuted, isConnected, toggleMute, leiaAudioStream } = useAudio()
+    const { scenarioTitle } = useAvatar()
     const lastStreamRef = useRef<MediaStream | null>(null)
 
     /**
@@ -29,17 +20,14 @@ export function AvatarPanel() {
         if (leiaAudioStream && leiaAudioStream !== lastStreamRef.current) {
             console.log('[AvatarPanel] Connecting LEIA audio to lipsync')
 
-            // Disconnect previous stream
             if (lastStreamRef.current) {
                 lipsyncManager.disconnectMediaStream()
             }
 
-            // Connect new stream
             lipsyncManager.connectMediaStream(leiaAudioStream)
             lastStreamRef.current = leiaAudioStream
         }
 
-        // Cleanup on unmount
         return () => {
             if (lastStreamRef.current) {
                 lipsyncManager.disconnectMediaStream()
@@ -48,71 +36,107 @@ export function AvatarPanel() {
         }
     }, [leiaAudioStream])
 
-    return (
-        <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="flex flex-col h-full bg-card"
-        >
-            {/* 3D Avatar Scene */}
-            <div className="flex-1 relative overflow-hidden">
-                <AvatarScene />
+    // Simulated input volume (can be wired to real analyser later)
+    const inputVolume = isConnected ? 0.4 : 0
 
-                {/* Connection Status Indicator */}
-                <div className="absolute top-4 right-4 flex items-center gap-2 px-3 py-1.5 rounded-full bg-background/80 backdrop-blur-sm">
-                    <Circle
-                        className={cn(
-                            'w-2 h-2',
-                            isConnected ? 'fill-green-500 text-green-500' : 'fill-muted text-muted'
+    return (
+        <div className="flex flex-col h-full bg-secondary/30">
+            {/* Scenario header */}
+            <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 0.2 }}
+                className="flex items-center justify-between px-5 py-3 border-b border-border/60"
+            >
+                <div className="flex-1 min-w-0">
+                    <p className="text-[10px] font-sans font-semibold text-primary tracking-widest uppercase mb-0.5">
+                        Cenario
+                    </p>
+                    <h2 className="font-serif text-sm font-semibold text-foreground truncate">
+                        {scenarioTitle || "Sessao de Treino"}
+                    </h2>
+                </div>
+            </motion.div>
+
+            {/* Avatar area - Real Three.js Canvas */}
+            <div className="relative flex-1 flex items-center justify-center overflow-hidden bg-gradient-to-b from-secondary/20 via-background to-secondary/40">
+                <AvatarScene />
+            </div>
+
+            {/* Audio controls */}
+            <motion.div
+                initial={{ y: 20, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                transition={{ delay: 0.4, duration: 0.4 }}
+                className="border-t border-border/60 bg-card/80 backdrop-blur-sm"
+            >
+                {/* Connection + Volume */}
+                <div className="flex items-center justify-between px-5 py-2 border-b border-border/40">
+                    <div className="flex items-center gap-2">
+                        {isConnected ? (
+                            <Wifi className="w-3 h-3 text-emerald-500" />
+                        ) : (
+                            <WifiOff className="w-3 h-3 text-destructive" />
                         )}
-                    />
-                    <span className="text-xs font-medium">
-                        {isConnected ? 'Conectado' : 'Desconectado'}
-                    </span>
+                        <span className="text-[11px] font-sans text-muted-foreground">
+                            {isConnected ? "Conectado" : "Desconectado"}
+                        </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <Volume2 className="w-3 h-3 text-muted-foreground/60" />
+                        <div className="w-16 h-1 rounded-full bg-border overflow-hidden">
+                            <motion.div
+                                initial={{ width: 0 }}
+                                animate={{ width: `${inputVolume * 100}%` }}
+                                transition={{ delay: 0.6, duration: 0.5, ease: "easeOut" }}
+                                className="h-full rounded-full bg-primary/50"
+                            />
+                        </div>
+                    </div>
                 </div>
 
-                {/* Scenario Title */}
-                {scenarioTitle && (
-                    <div className="absolute top-4 left-4 px-4 py-2 rounded-lg bg-background/80 backdrop-blur-sm">
-                        <p className="text-sm font-medium">{scenarioTitle}</p>
-                    </div>
-                )}
-            </div>
+                {/* Waveform */}
+                <div className="px-5 py-3">
+                    <AudioVisualizer isActive={!isMuted && isConnected} />
+                </div>
 
-            {/* Audio Visualizer */}
-            <div className="h-24 border-t border-border bg-background/50">
-                <AudioVisualizer
-                    isActive={isConnected}
-                    isSpeaking={isLeiaSpeaking}
-                    audioElement={audioElementRef}
-                    mediaStream={userAudioStream}
-                    leiaAudioStream={leiaAudioStream}
-                />
-            </div>
-
-            {/* Controls */}
-            <div className="p-4 border-t border-border bg-background flex items-center justify-center gap-3">
-                <motion.button
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                    onClick={toggleMute}
-                    disabled={!isConnected}
-                    className={cn(
-                        'p-4 rounded-full transition-colors',
-                        isMuted
-                            ? 'bg-destructive hover:bg-destructive/90 text-destructive-foreground'
-                            : 'bg-primary hover:bg-primary/90 text-primary-foreground',
-                        !isConnected && 'opacity-50 cursor-not-allowed'
-                    )}
-                    title={isMuted ? 'Ativar microfone' : 'Silenciar microfone'}
-                >
-                    {isMuted ? (
-                        <MicOff className="w-6 h-6" />
-                    ) : (
-                        <Mic className="w-6 h-6" />
-                    )}
-                </motion.button>
-            </div>
-        </motion.div>
+                {/* Microphone button */}
+                <div className="px-5 pb-4">
+                    <motion.div whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.98 }}>
+                        <Button
+                            onClick={toggleMute}
+                            aria-label={isMuted ? "Ativar microfone" : "Desativar microfone"}
+                            aria-pressed={!isMuted}
+                            className={`w-full h-10 rounded-xl font-sans text-xs font-semibold gap-2 transition-colors ${isMuted
+                                    ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                    : "bg-primary text-primary-foreground hover:bg-primary/90"
+                                }`}
+                        >
+                            <AnimatePresence mode="wait">
+                                <motion.span
+                                    key={isMuted ? "muted" : "unmuted"}
+                                    initial={{ opacity: 0, y: 4 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    exit={{ opacity: 0, y: -4 }}
+                                    className="flex items-center gap-2"
+                                >
+                                    {isMuted ? (
+                                        <>
+                                            <MicOff className="w-4 h-4" />
+                                            Ativar Microfone
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Mic className="w-4 h-4" />
+                                            Ouvindo...
+                                        </>
+                                    )}
+                                </motion.span>
+                            </AnimatePresence>
+                        </Button>
+                    </motion.div>
+                </div>
+            </motion.div>
+        </div>
     )
 }

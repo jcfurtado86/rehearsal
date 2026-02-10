@@ -1,4 +1,3 @@
-"react";
 import { Environment, useTexture } from "@react-three/drei";
 import { Avatar } from "./Avatar";
 
