@@ -6,13 +6,11 @@ import tailwindcss from '@tailwindcss/vite'
 
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import { fileURLToPath, URL } from 'node:url'
-import contentCollections from '@content-collections/vite'
 
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [
     devtools(),
-    contentCollections(),
     tanstackRouter({
       target: 'react',
       autoCodeSplitting: true,
