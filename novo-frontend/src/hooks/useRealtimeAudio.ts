@@ -4,6 +4,7 @@ import { useAudioStore } from "@/stores/audio-store";
 import { useChatStore } from "@/stores/chat-store";
 import { connectAudioToLipsync, disconnectLipsyncInput, initLipsync } from "@/lib/lipsync";
 import { useMockAudio } from "./use-mock-audio";
+import { isDebugAIModeClient } from "@/config/debug";
 
 /**
  * useRealtimeAudio — manages the WebRTC connection to OpenAI Realtime API.
@@ -400,8 +401,12 @@ export function useRealtimeAudio(sessionId: string, enabled: boolean) {
 
     // ── Lifecycle: connect/disconnect based on enabled ──
     useEffect(() => {
-        // If debug mode is ON, skips real connection
-        if (import.meta.env.VITE_DEBUG_AUDIO_MODE === 'true') return;
+        const debugMode = isDebugAIModeClient();
+        
+        if (debugMode) {
+            console.log("[Audio] Debug AI mode is ENABLED - skipping real WebRTC connection");
+            return;
+        }
 
         if (enabled) {
             connect();
@@ -412,6 +417,14 @@ export function useRealtimeAudio(sessionId: string, enabled: boolean) {
     }, [enabled]);
 
     // ── Debug Mode Hook ──
-    // always called, but internally checks if enabled && debug mode is on
-    useMockAudio(sessionId, enabled && import.meta.env.VITE_DEBUG_AUDIO_MODE === 'true');
+    // always called, but internally checks if enabled && debug AI mode is on
+    const debugEnabled = enabled && isDebugAIModeClient();
+    
+    useEffect(() => {
+        if (debugEnabled) {
+            console.log("[Audio] Mock audio mode activated - enabled:", enabled, "debugMode:", isDebugAIModeClient());
+        }
+    }, [debugEnabled]);
+
+    useMockAudio(sessionId, debugEnabled);
 }

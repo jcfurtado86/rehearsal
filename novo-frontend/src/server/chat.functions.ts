@@ -4,6 +4,8 @@ import { db } from './db'
 import { sessions, messages } from './db/schema'
 import { eq } from 'drizzle-orm'
 import { openai, DEFAULT_SYSTEM_PROMPT, CHAT_MODEL } from './ai.server'
+import { isDebugAIModeServer } from '@/config/debug'
+import { createMockChatResponse } from './debug/mock-ai.server'
 
 // ─── Types (shared with client) ─────────────────────────────────────────
 
@@ -92,6 +94,31 @@ export const sendChatMessage = createServerFn({ method: 'POST' })
             content: message,
             createdAt: new Date(),
         })
+
+        // ── Debug AI mode: short-circuit to mock implementation ──
+        if (isDebugAIModeServer()) {
+            const { stream, fullText } = await createMockChatResponse({
+                systemPrompt,
+                history,
+                message,
+            })
+
+            const assistantMsgId = `asst-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+            await db.insert(messages).values({
+                id: assistantMsgId,
+                sessionId,
+                role: 'assistant',
+                content: fullText,
+                createdAt: new Date(),
+            })
+
+            return new Response(stream, {
+                headers: {
+                    'Content-Type': 'text/plain; charset=utf-8',
+                    'Transfer-Encoding': 'chunked',
+                },
+            })
+        }
 
         // Call OpenAI via AI SDK
         const result = streamText({
@@ -187,6 +214,14 @@ export const getRealtimeToken = createServerFn({ method: 'POST' })
                     },
                 },
             },
+        }
+
+        // In debug AI mode, do not call the OpenAI Realtime API.
+        if (isDebugAIModeServer()) {
+            return {
+                clientSecret: 'debug-mock-client-secret',
+                sessionConfig: sessionConfig.session,
+            }
         }
 
         // Get ephemeral client secret from OpenAI

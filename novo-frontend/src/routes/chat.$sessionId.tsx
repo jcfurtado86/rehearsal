@@ -11,6 +11,7 @@ import {
     ResizablePanel,
     ResizableHandle,
 } from '@/components/ui/resizable'
+import { isDebugAIModeClient } from '@/config/debug'
 
 export const Route = createFileRoute('/chat/$sessionId')({
     component: ChatRoute,
@@ -22,6 +23,7 @@ function ChatRoute() {
     // ── Initialize chat session (load from DB) ──
     const loadSession = useChatStore((s) => s.loadSession)
     const isLoaded = useChatStore((s) => s.isLoaded)
+    const isAvatarReady = useAvatarStore((s) => s.isAvatarReady)
 
     useEffect(() => {
         loadSession(sessionId)
@@ -32,8 +34,24 @@ function ChatRoute() {
         }
     }, [sessionId, loadSession])
 
+    // ── In debug mode, auto-start when avatar is ready; otherwise wait for isLoaded ──
+    const isDebug = isDebugAIModeClient()
+    const audioEnabled = isDebug
+        ? isLoaded && isAvatarReady
+        : isLoaded
+
+    // Log state changes for debugging
+    useEffect(() => {
+        console.log("[ChatRoute] State changed:", {
+            isDebug,
+            isLoaded,
+            isAvatarReady,
+            audioEnabled,
+        });
+    }, [isDebug, isLoaded, isAvatarReady, audioEnabled]);
+
     // ── Initialize WebRTC audio (writes to audio store, zero re-renders) ──
-    useRealtimeAudio(sessionId, isLoaded)
+    useRealtimeAudio(sessionId, audioEnabled)
 
     return (
         <div className="flex flex-col h-dvh bg-background">

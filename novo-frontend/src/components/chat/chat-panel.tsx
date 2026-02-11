@@ -1,4 +1,4 @@
-import { useRef, useEffect } from "react"
+import { useRef, useEffect, memo } from "react"
 import { ChatMessage } from "./chat-message"
 import { ChatInput } from "./chat-input"
 import { TypingIndicator } from "./typing-indicator"
@@ -7,7 +7,7 @@ import { useAudioStore } from "@/stores/audio-store"
 import { MessageSquare, Sparkles, Wifi, WifiOff } from "lucide-react"
 import { motion } from "framer-motion"
 
-export function ChatPanel() {
+export const ChatPanel = memo(function ChatPanel() {
     // Zustand selectors — each subscribes to ONE slice
     const messages = useChatStore((s) => s.messages)
     const isTyping = useChatStore((s) => s.isTyping)
@@ -112,4 +112,4 @@ export function ChatPanel() {
             <ChatInput onSend={handleSend} disabled={isTyping} />
         </div>
     )
-}
+})

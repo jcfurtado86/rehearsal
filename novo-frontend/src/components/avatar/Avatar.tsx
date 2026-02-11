@@ -3,6 +3,8 @@ import { useFrame } from "@react-three/fiber";
 import { useGLTF, useAnimations, useFBX } from "@react-three/drei";
 import * as THREE from "three";
 import { getLipsyncManager, VISEMES, type VisemeValue } from "@/lib/lipsync";
+import { useAvatarStore } from "@/stores/avatar-store";
+import { useAudioStore } from "@/stores/audio-store";
 
 interface AvatarProps {
     position?: [number, number, number];
@@ -17,6 +19,15 @@ const VOWEL_VISEMES = new Set<VisemeValue>([
     VISEMES.aa, VISEMES.E, VISEMES.I, VISEMES.O, VISEMES.U,
 ]);
 
+/**
+ * Viseme sequence for simulated speech animation (when no real audio data)
+ */
+const SPEECH_VISEME_SEQUENCE: VisemeValue[] = [
+    VISEMES.sil, VISEMES.aa, VISEMES.O, VISEMES.sil,
+    VISEMES.E, VISEMES.I, VISEMES.sil, VISEMES.U,
+    VISEMES.aa, VISEMES.sil, VISEMES.O, VISEMES.E,
+];
+
 export function Avatar({ position = [0, -3.5, 5], scale = 3 }: AvatarProps) {
     const { scene } = useGLTF("/models/674d75af3c0313725248ed0d.glb");
     const { animations: idleAnimation } = useFBX("/animations/Idle.fbx");
@@ -27,6 +38,13 @@ export function Avatar({ position = [0, -3.5, 5], scale = 3 }: AvatarProps) {
     const visemeLogRef = useRef<VisemeValue | null>(null);
     const visemeLogAtRef = useRef(0);
     const managerReadyLoggedRef = useRef(false);
+    
+    // For simulated speech animation (debug mode fallback)
+    const simulatedVisemeIndexRef = useRef(0);
+    const lastSimulatedVisemeTimeRef = useRef(0);
+    
+    // Subscribe to audio store for speaking state
+    const isLeiaSpeaking = useAudioStore((s) => s.isLeiaSpeaking);
 
     useEffect(() => {
         const meshes: THREE.SkinnedMesh[] = [];
@@ -54,11 +72,15 @@ export function Avatar({ position = [0, -3.5, 5], scale = 3 }: AvatarProps) {
         const idleAction = actions.Idle || actions[Object.keys(actions)[0]];
         if (idleAction) {
             idleAction.reset().fadeIn(0.5).play();
+            // Mark avatar as ready once animation starts playing
+            useAvatarStore.getState().setAvatarReady(true);
+            console.log("[Avatar] Avatar ready and animation started");
         }
         return () => {
             if (idleAction) {
                 idleAction.fadeOut(0.5);
             }
+            useAvatarStore.getState().setAvatarReady(false);
         };
     }, [actions]);
 
@@ -100,41 +122,73 @@ export function Avatar({ position = [0, -3.5, 5], scale = 3 }: AvatarProps) {
         // Once loaded and connectAudio() was called, processAudio() analyses
         // the current audio buffer and updates the viseme.
         const mgr = getLipsyncManager();
-        if (!mgr) {
+        const now = performance.now();
+        
+        // Determine which viseme to use
+        let activeViseme: VisemeValue;
+        
+        if (mgr) {
+            if (managerReadyLoggedRef.current) {
+                console.log("[Lipsync][Avatar] Lipsync manager became available");
+                managerReadyLoggedRef.current = false;
+            }
+
+            mgr.processAudio();
+            const lipsyncViseme = mgr.viseme as VisemeValue;
+            const features = (mgr as { features?: { volume?: number; centroid?: number } }).features;
+            
+            // Check if lipsync is producing real data (not just silence)
+            const hasRealAudio = lipsyncViseme !== VISEMES.sil || (features?.volume && features.volume > 0.01);
+            
+            if (hasRealAudio) {
+                // Use real lipsync data
+                activeViseme = lipsyncViseme;
+                
+                if (visemeLogRef.current !== activeViseme && now - visemeLogAtRef.current > 120) {
+                    visemeLogRef.current = activeViseme;
+                    visemeLogAtRef.current = now;
+                    console.log("[Lipsync][Avatar] Viseme changed", {
+                        viseme: activeViseme,
+                        volume: features?.volume ?? null,
+                        centroid: features?.centroid ?? null,
+                    });
+                }
+            } else if (isLeiaSpeaking) {
+                // Fallback: LEIA is speaking but lipsync not detecting audio
+                // Use simulated viseme sequence
+                if (now - lastSimulatedVisemeTimeRef.current > 100) {
+                    simulatedVisemeIndexRef.current = (simulatedVisemeIndexRef.current + 1) % SPEECH_VISEME_SEQUENCE.length;
+                    lastSimulatedVisemeTimeRef.current = now;
+                }
+                activeViseme = SPEECH_VISEME_SEQUENCE[simulatedVisemeIndexRef.current];
+            } else {
+                activeViseme = VISEMES.sil;
+            }
+        } else {
             if (!managerReadyLoggedRef.current) {
                 console.log("[Lipsync][Avatar] Lipsync manager not ready yet");
                 managerReadyLoggedRef.current = true;
             }
-            return;
+            
+            // Fallback when lipsync manager isn't available
+            if (isLeiaSpeaking) {
+                if (now - lastSimulatedVisemeTimeRef.current > 100) {
+                    simulatedVisemeIndexRef.current = (simulatedVisemeIndexRef.current + 1) % SPEECH_VISEME_SEQUENCE.length;
+                    lastSimulatedVisemeTimeRef.current = now;
+                }
+                activeViseme = SPEECH_VISEME_SEQUENCE[simulatedVisemeIndexRef.current];
+            } else {
+                activeViseme = VISEMES.sil;
+            }
         }
 
-        if (managerReadyLoggedRef.current) {
-            console.log("[Lipsync][Avatar] Lipsync manager became available");
-            managerReadyLoggedRef.current = false;
-        }
-
-        mgr.processAudio();
-        const currentViseme = mgr.viseme as VisemeValue;
-        const features = (mgr as { features?: { volume?: number; centroid?: number } }).features;
-
-        const now = performance.now();
-        if (visemeLogRef.current !== currentViseme && now - visemeLogAtRef.current > 120) {
-            visemeLogRef.current = currentViseme;
-            visemeLogAtRef.current = now;
-            console.log("[Lipsync][Avatar] Viseme changed", {
-                viseme: currentViseme,
-                volume: features?.volume ?? null,
-                centroid: features?.centroid ?? null,
-            });
-        }
-
-        const isVowel = VOWEL_VISEMES.has(currentViseme);
+        const isVowel = VOWEL_VISEMES.has(activeViseme);
 
         // Smoothing values from the reference demo
-        lerpMorphTarget(currentViseme, 1, isVowel ? 0.2 : 0.4);
+        lerpMorphTarget(activeViseme, 1, isVowel ? 0.2 : 0.4);
 
         Object.values(VISEMES).forEach((v) => {
-            if (v !== currentViseme) {
+            if (v !== activeViseme) {
                 lerpMorphTarget(v, 0, isVowel ? 0.1 : 0.2);
             }
         });

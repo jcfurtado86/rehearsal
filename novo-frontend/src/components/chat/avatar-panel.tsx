@@ -1,179 +1,74 @@
-import { Mic, MicOff, Volume2, Wifi, WifiOff } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { AudioVisualizer } from "./audio-visualizer"
+import { Mic, MicOff } from "lucide-react"
+import { LiveWaveform } from "@/components/ui/live-waveform"
 import { AvatarScene } from "@/components/avatar/AvatarScene"
 import { useAudioStore } from "@/stores/audio-store"
-import { useAvatarStore } from "@/stores/avatar-store"
 import { motion, AnimatePresence } from "framer-motion"
-import { memo, useEffect, useRef } from "react"
+import { memo } from "react"
 
 export const AvatarPanel = memo(function AvatarPanel() {
-    // Each selector subscribes to ONE slice → only re-renders when THAT value changes
     const isMuted = useAudioStore((s) => s.isMuted)
     const isConnected = useAudioStore((s) => s.isConnected)
     const toggleMute = useAudioStore((s) => s.toggleMute)
     const userMediaStream = useAudioStore((s) => s.userMediaStream)
-    const scenarioTitle = useAvatarStore((s) => s.scenarioTitle)
+    const isLeiaGenerating = useAudioStore((s) => s.isLeiaGenerating)
 
     return (
-        <div className="flex flex-col h-full bg-secondary/30">
-            {/* Scenario header */}
-            <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.2 }}
-                className="flex items-center justify-between px-5 py-3 border-b border-border/60"
-            >
-                <div className="flex-1 min-w-0">
-                    <p className="text-[10px] font-sans font-semibold text-primary tracking-widest uppercase mb-0.5">
-                        Cenario
-                    </p>
-                    <h2 className="font-slab text-sm font-semibold text-foreground truncate">
-                        {scenarioTitle || "Sessao de Treino"}
-                    </h2>
-                </div>
-            </motion.div>
-
-            {/* Avatar area */}
+        <div className="relative flex flex-col h-full bg-secondary/30">
+            {/* Avatar area - full height */}
             <div className="relative flex-1 flex items-center justify-center overflow-hidden bg-gradient-to-b from-secondary/20 via-background to-secondary/40">
                 <AvatarScene />
             </div>
 
-            {/* Audio controls */}
-            <div className="border-t border-border/60 bg-card/80 backdrop-blur-sm">
-                {/* Connection + Volume */}
-                <div className="flex items-center justify-between px-5 py-2 border-b border-border/40">
-                    <div className="flex items-center gap-2">
-                        {isConnected ? (
-                            <Wifi className="w-3 h-3 text-emerald-500" />
-                        ) : (
-                            <WifiOff className="w-3 h-3 text-destructive" />
-                        )}
-                        <span className="text-[11px] font-sans text-muted-foreground">
-                            {isConnected ? "Conectado" : "Desconectado"}
-                        </span>
+            {/* Minimal floating audio controls */}
+            <div className="absolute bottom-0 left-0 right-0 flex justify-center pb-4 pointer-events-none">
+                <motion.div 
+                    initial={{ y: 20, opacity: 0 }}
+                    animate={{ y: 0, opacity: 1 }}
+                    transition={{ delay: 0.3 }}
+                    className="flex items-center gap-2 pointer-events-auto"
+                >
+                    {/* Compact waveform */}
+                    <div className="w-24 hidden sm:block">
+                        <LiveWaveform 
+                            active={!isMuted && isConnected} 
+                            processing={isLeiaGenerating}
+                            stream={userMediaStream}
+                            height={36}
+                            barWidth={2}
+                            barGap={1}
+                            barRadius={1}
+                            sensitivity={1.8}
+                            mode="static"
+                            className="rounded-full bg-card/90 backdrop-blur-sm px-3 text-primary border border-border/40 shadow-lg"
+                        />
                     </div>
-                    <MicVolumeMeter userAudioStream={userMediaStream} isConnected={isConnected} />
-                </div>
 
-                {/* Waveform */}
-                <div className="px-5 py-3">
-                    <AudioVisualizer isActive={!isMuted && isConnected} />
-                </div>
-
-                {/* Microphone button */}
-                <div className="px-5 pb-4">
-                    <motion.div whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.98 }}>
-                        <Button
-                            onClick={toggleMute}
-                            aria-label={isMuted ? "Ativar microfone" : "Desativar microfone"}
-                            aria-pressed={!isMuted}
-                            className={`w-full h-10 rounded-xl font-sans text-xs font-semibold gap-2 transition-colors ${isMuted
-                                ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                                : "bg-primary text-primary-foreground hover:bg-primary/90"
-                                }`}
-                        >
-                            <AnimatePresence mode="wait">
-                                <motion.span
-                                    key={isMuted ? "muted" : "unmuted"}
-                                    initial={{ opacity: 0, y: 4 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    exit={{ opacity: 0, y: -4 }}
-                                    className="flex items-center gap-2"
-                                >
-                                    {isMuted ? (
-                                        <>
-                                            <MicOff className="w-4 h-4" />
-                                            Ativar Microfone
-                                        </>
-                                    ) : (
-                                        <>
-                                            <Mic className="w-4 h-4" />
-                                            Ouvindo...
-                                        </>
-                                    )}
-                                </motion.span>
-                            </AnimatePresence>
-                        </Button>
-                    </motion.div>
-                </div>
-            </div>
-        </div>
-    )
-})
-
-/**
- * Mic volume meter — has its own rapid state updates (rAF loop)
- * but because it's separate, those updates don't propagate up.
- */
-const MicVolumeMeter = memo(function MicVolumeMeter({ userAudioStream, isConnected }: { userAudioStream: MediaStream | null, isConnected: boolean }) {
-    const analyserRef = useRef<AnalyserNode | null>(null)
-    const audioCtxRef = useRef<AudioContext | null>(null)
-    const animFrameRef = useRef<number>(0)
-    const fillRef = useRef<HTMLDivElement | null>(null)
-
-    useEffect(() => {
-        if (!userAudioStream || !isConnected) {
-            if (fillRef.current) {
-                fillRef.current.style.transform = "scaleX(0)"
-            }
-            return
-        }
-
-        try {
-            const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
-            const ctx = new AudioCtx()
-            audioCtxRef.current = ctx
-            const analyser = ctx.createAnalyser()
-            analyser.fftSize = 256
-            analyser.smoothingTimeConstant = 0.4
-            analyserRef.current = analyser
-
-            const source = ctx.createMediaStreamSource(userAudioStream)
-            source.connect(analyser)
-
-            const dataArray = new Uint8Array(analyser.frequencyBinCount)
-            let smoothed = 0
-
-            const measure = () => {
-                if (!analyserRef.current) return
-                analyserRef.current.getByteFrequencyData(dataArray)
-                let sum = 0
-                for (let i = 0; i < dataArray.length; i++) sum += dataArray[i]
-                const avg = sum / dataArray.length / 255
-                smoothed = smoothed * 0.78 + avg * 0.22
-                const normalized = Math.min(smoothed * 3, 1)
-                if (fillRef.current) {
-                    fillRef.current.style.transform = `scaleX(${normalized})`
-                }
-                animFrameRef.current = requestAnimationFrame(measure)
-            }
-            measure()
-
-            return () => {
-                cancelAnimationFrame(animFrameRef.current)
-                source.disconnect()
-                ctx.close().catch(() => { })
-                audioCtxRef.current = null
-                analyserRef.current = null
-                if (fillRef.current) {
-                    fillRef.current.style.transform = "scaleX(0)"
-                }
-            }
-        } catch (e) {
-            console.error("Error initializing mic visualizer:", e)
-        }
-    }, [userAudioStream, isConnected])
-
-    return (
-        <div className="flex items-center gap-2">
-            <Volume2 className="w-3 h-3 text-muted-foreground/60" />
-            <div className="w-16 h-1 rounded-full bg-border overflow-hidden">
-                <div
-                    ref={fillRef}
-                    className="h-full rounded-full bg-primary/50 origin-left transition-transform duration-75 ease-linear"
-                    style={{ transform: "scaleX(0)" }}
-                />
+                    {/* Mic button */}
+                    <motion.button
+                        onClick={toggleMute}
+                        whileHover={{ scale: 1.05 }}
+                        whileTap={{ scale: 0.95 }}
+                        aria-label={isMuted ? "Ativar microfone" : "Desativar microfone"}
+                        aria-pressed={!isMuted}
+                        className={`flex items-center justify-center w-12 h-12 rounded-full shadow-lg backdrop-blur-sm border transition-colors ${
+                            isMuted
+                                ? "bg-destructive/90 text-destructive-foreground border-destructive/50 hover:bg-destructive"
+                                : "bg-primary/90 text-primary-foreground border-primary/50 hover:bg-primary"
+                        }`}
+                    >
+                        <AnimatePresence mode="wait">
+                            <motion.div
+                                key={isMuted ? "muted" : "unmuted"}
+                                initial={{ scale: 0.5, opacity: 0 }}
+                                animate={{ scale: 1, opacity: 1 }}
+                                exit={{ scale: 0.5, opacity: 0 }}
+                                transition={{ duration: 0.15 }}
+                            >
+                                {isMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+                            </motion.div>
+                        </AnimatePresence>
+                    </motion.button>
+                </motion.div>
             </div>
         </div>
     )
