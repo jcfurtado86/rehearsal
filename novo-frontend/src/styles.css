@@ -171,3 +171,39 @@ code {
     background-position: 200% 0;
   }
 }
+
+@keyframes audio-bar-pulse {
+
+  0%,
+  100% {
+    transform: scaleY(0.22);
+  }
+
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.audio-bar {
+  width: 3px;
+  border-radius: 9999px;
+  transform-origin: center bottom;
+  transform: scaleY(0.22);
+  will-change: transform;
+  transition:
+    opacity 0.15s ease,
+    background-color 0.18s ease;
+}
+
+.audio-bar-active {
+  animation-name: audio-bar-pulse;
+  animation-iteration-count: infinite;
+  animation-timing-function: ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .audio-bar-active {
+    animation: none;
+    transform: scaleY(0.55);
+  }
+}

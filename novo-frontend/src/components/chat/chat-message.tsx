@@ -1,6 +1,5 @@
 import { Bot, User, Copy, ThumbsUp, ThumbsDown } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { memo } from "react"
 import { motion } from "framer-motion"
 import type { ChatMessage as Message } from "@/stores/chat-store"
 
@@ -29,7 +28,7 @@ function MessageActions() {
     )
 }
 
-export const ChatMessage = memo(function ChatMessage({ message }: { message: Message }) {
+export function ChatMessage({ message }: { message: Message }) {
     const isUser = message.role === "user"
 
     const formatTime = (date: Date) => {
@@ -108,4 +107,4 @@ export const ChatMessage = memo(function ChatMessage({ message }: { message: Mes
             </div>
         </motion.div>
     )
-})
+}

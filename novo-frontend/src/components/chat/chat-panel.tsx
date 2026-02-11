@@ -1,4 +1,4 @@
-import { useCallback, useRef, useEffect } from "react"
+import { useRef, useEffect } from "react"
 import { ChatMessage } from "./chat-message"
 import { ChatInput } from "./chat-input"
 import { TypingIndicator } from "./typing-indicator"
@@ -29,7 +29,7 @@ export function ChatPanel() {
      * Send typed text via the Realtime API data channel.
      * Also add the user's message to the chat so it appears immediately.
      */
-    const handleSend = useCallback((text: string) => {
+    const handleSend = (text: string) => {
         addRealtimeMessage({
             role: 'user',
             content: text,
@@ -37,7 +37,7 @@ export function ChatPanel() {
             createdAt: new Date().toISOString(),
         })
         sendTextMessage(text)
-    }, [addRealtimeMessage, sendTextMessage])
+    }
 
     return (
         <div className="flex flex-col h-full min-w-0 bg-background">

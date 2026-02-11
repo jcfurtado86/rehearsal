@@ -2,7 +2,7 @@ import { useRef, useEffect } from "react";
 import { getRealtimeToken, saveTranscription as saveTranscriptionFn } from "@/server/chat.functions";
 import { useAudioStore } from "@/stores/audio-store";
 import { useChatStore } from "@/stores/chat-store";
-import { initLipsync, getLipsyncManager } from "@/lib/lipsync";
+import { connectAudioToLipsync, disconnectLipsyncInput, initLipsync } from "@/lib/lipsync";
 
 /**
  * useRealtimeAudio — manages the WebRTC connection to OpenAI Realtime API.
@@ -24,7 +24,6 @@ export function useRealtimeAudio(sessionId: string, enabled: boolean) {
 
     // ── Refs for session / sequence ──
     const sessionIdRef = useRef(sessionId);
-    const seqRef = useRef(0);
     const isGeneratingRef = useRef(false);
     const pendingConfigRef = useRef<Record<string, unknown> | null>(null);
 
@@ -44,6 +43,16 @@ export function useRealtimeAudio(sessionId: string, enabled: boolean) {
     // ── Zustand store actions (stable references) ──
     const store = useAudioStore;
     const chatStore = useChatStore;
+
+    const setLeiaSpeaking = (next: boolean) => {
+        const state = store.getState();
+        if (state.isLeiaSpeaking !== next) state.setLeiaSpeaking(next);
+    };
+
+    const setLeiaGenerating = (next: boolean) => {
+        const state = store.getState();
+        if (state.isLeiaGenerating !== next) state.setLeiaGenerating(next);
+    };
 
     // ── Save transcription to DB ──
     const saveTranscription = async (text: string, isLeia: boolean) => {
@@ -90,7 +99,7 @@ export function useRealtimeAudio(sessionId: string, enabled: boolean) {
                 if (rms > 5) lastActivityRef.current = Date.now();
 
                 if (!isGeneratingRef.current && Date.now() - lastActivityRef.current > 800) {
-                    store.getState().setLeiaSpeaking(false);
+                    setLeiaSpeaking(false);
                     if (silenceTimerRef.current) { clearTimeout(silenceTimerRef.current); silenceTimerRef.current = null; }
                     if (activityCheckRef.current) { clearInterval(activityCheckRef.current); activityCheckRef.current = null; }
                 }
@@ -140,7 +149,6 @@ export function useRealtimeAudio(sessionId: string, enabled: boolean) {
                 case "conversation.item.input_audio_transcription.completed":
                     if (evt.transcript) {
                         const ts = new Date();
-                        const seq = seqRef.current++;
                         chatStore.getState().addRealtimeMessage({
                             role: 'user',
                             content: evt.transcript,
@@ -152,20 +160,19 @@ export function useRealtimeAudio(sessionId: string, enabled: boolean) {
                     break;
 
                 case "response.created":
-                    store.getState().setLeiaGenerating(true);
+                    setLeiaGenerating(true);
                     isGeneratingRef.current = true;
                     lastActivityRef.current = Date.now();
-                    store.getState().setLeiaSpeaking(true);
+                    setLeiaSpeaking(true);
                     break;
 
                 case "response.output_audio_transcript.delta":
-                    store.getState().setLeiaSpeaking(true);
+                    setLeiaSpeaking(true);
                     break;
 
                 case "response.output_audio_transcript.done":
                     if (evt.transcript) {
                         const ts = new Date();
-                        const seq = seqRef.current++;
                         chatStore.getState().addRealtimeMessage({
                             role: 'assistant',
                             content: evt.transcript,
@@ -179,10 +186,10 @@ export function useRealtimeAudio(sessionId: string, enabled: boolean) {
                 case "response.output_audio.done":
                 case "response.done":
                     console.log("[Audio] Response generation done");
-                    store.getState().setLeiaGenerating(false);
+                    setLeiaGenerating(false);
                     isGeneratingRef.current = false;
                     if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
-                    silenceTimerRef.current = setTimeout(() => store.getState().setLeiaSpeaking(false), 2000);
+                    silenceTimerRef.current = setTimeout(() => setLeiaSpeaking(false), 2000);
                     break;
 
                 case "error":
@@ -214,28 +221,47 @@ export function useRealtimeAudio(sessionId: string, enabled: boolean) {
 
             pc.ontrack = (e) => {
                 console.log("[Audio] Remote audio track received");
-                leiaStreamRef.current = e.streams[0];
-                store.getState().setLeiaAudioStream(e.streams[0]);
+                const remoteStream = e.streams[0];
+                leiaStreamRef.current = remoteStream;
+                store.getState().setLeiaAudioStream(remoteStream);
+
+                console.log("[Audio] Remote stream details", {
+                    streamId: remoteStream.id,
+                    audioTracks: remoteStream.getAudioTracks().map((track) => ({
+                        id: track.id,
+                        label: track.label,
+                        enabled: track.enabled,
+                        muted: track.muted,
+                        readyState: track.readyState,
+                    })),
+                });
 
                 // Attach stream to audio element and connect to lipsync
                 if (leiaAudioRef.current) {
-                    leiaAudioRef.current.srcObject = e.streams[0];
-                    leiaAudioRef.current.play().catch((err) => console.warn('[Audio] Autoplay blocked:', err));
+                    const audioEl = leiaAudioRef.current;
+                    audioEl.srcObject = remoteStream;
 
-                    // Connect audio element to wawa-lipsync
-                    const mgr = getLipsyncManager();
-                    if (mgr) {
-                        mgr.connectAudio(leiaAudioRef.current);
-                        console.log('[Audio] Connected audio element to lipsync');
-                    } else {
-                        // Library might still be loading, retry
-                        initLipsync().then((m) => {
-                            if (m && leiaAudioRef.current) {
-                                m.connectAudio(leiaAudioRef.current);
-                                console.log('[Audio] Connected audio element to lipsync (delayed)');
-                            }
-                        });
-                    }
+                    console.log("[Audio] Attached remote stream to hidden audio element", {
+                        readyState: audioEl.readyState,
+                        paused: audioEl.paused,
+                        hasSrcObject: Boolean(audioEl.srcObject),
+                        src: audioEl.src || "(empty)",
+                    });
+
+                    audioEl.play()
+                        .then(() => console.log("[Audio] Hidden audio playback started"))
+                        .catch((err) => console.warn('[Audio] Autoplay blocked:', err));
+
+                    const connectNow = () => {
+                        const ok = connectAudioToLipsync(audioEl);
+                        if (!ok) {
+                            console.warn("[Audio] connectAudioToLipsync failed (will retry on media events)");
+                        }
+                    };
+
+                    connectNow();
+                    audioEl.addEventListener("loadedmetadata", connectNow, { once: true });
+                    audioEl.addEventListener("canplay", connectNow, { once: true });
                 }
 
                 setTimeout(() => startAudioMonitor(), 500);
@@ -295,6 +321,7 @@ export function useRealtimeAudio(sessionId: string, enabled: boolean) {
         if (dcRef.current) { dcRef.current.close(); dcRef.current = null; }
         if (pcRef.current) { pcRef.current.close(); pcRef.current = null; }
         if (mediaStreamRef.current) { for (const t of mediaStreamRef.current.getTracks()) t.stop(); mediaStreamRef.current = null; }
+        disconnectLipsyncInput();
 
         leiaStreamRef.current = null;
         isConnectedRef.current = false;
@@ -342,10 +369,27 @@ export function useRealtimeAudio(sessionId: string, enabled: boolean) {
         document.body.appendChild(audio);
         leiaAudioRef.current = audio;
 
+        const onPlaying = () => console.log("[Audio] Hidden audio event: playing");
+        const onLoadedMetadata = () => console.log("[Audio] Hidden audio event: loadedmetadata");
+        const onPause = () => console.log("[Audio] Hidden audio event: pause");
+        const onEnded = () => console.log("[Audio] Hidden audio event: ended");
+        const onError = () => console.error("[Audio] Hidden audio event: error", audio.error);
+
+        audio.addEventListener("playing", onPlaying);
+        audio.addEventListener("loadedmetadata", onLoadedMetadata);
+        audio.addEventListener("pause", onPause);
+        audio.addEventListener("ended", onEnded);
+        audio.addEventListener("error", onError);
+
         // Start loading wawa-lipsync in the background
         initLipsync();
 
         return () => {
+            audio.removeEventListener("playing", onPlaying);
+            audio.removeEventListener("loadedmetadata", onLoadedMetadata);
+            audio.removeEventListener("pause", onPause);
+            audio.removeEventListener("ended", onEnded);
+            audio.removeEventListener("error", onError);
             audio.pause();
             audio.srcObject = null;
             audio.remove();

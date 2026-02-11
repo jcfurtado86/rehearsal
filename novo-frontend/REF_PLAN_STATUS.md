@@ -33,12 +33,22 @@ We have successfully migrated from React Context to **Zustand** stores to decoup
 
 ### Cleanup & Verification
 - [x] **Install Zustand**: Library added to project.
-- [] **Create Stores**: `chat-store.ts` and `audio-store.ts` created.
-- [] **Refactor Hooks**: `useRealtimeAudio` updated.
-- [] **Refactor Components**: `ChatInput`, `TopBar`, `ChatPanel`, `AvatarPanel`, `Avatar`, `ChatMessage` updated.
-- [ ] **Delete Obsolete Contexts**: Remove `src/contexts/audio-context.tsx` and `src/contexts/chat-context.tsx` as they are replaced by stores.
-- [ ] **Fix TypeScript Errors**:
-    -   Verify `VISEMES` type compatibility in `Avatar.tsx`.
-    -   Remove unused variables in `useRealtimeAudio`.
-- [ ] **Dependency Check**: Ensure no component is still importing from the old contexts.
+- [x] **Create Stores**: `chat-store.ts` and `audio-store.ts` created.
+- [x] **Refactor Hooks**: `useRealtimeAudio` updated.
+- [x] **Refactor Components**: `ChatInput`, `TopBar`, `ChatPanel`, `AvatarPanel`, `Avatar`, `ChatMessage` updated.
+- [x] **Delete Obsolete Contexts**: Removed `src/contexts/audio-context.tsx`, `src/contexts/chat-context.tsx`, and `src/contexts/avatar-context.tsx`.
+- [x] **Fix TypeScript Errors**:
+    -   `VISEMES` type compatibility fixed in `Avatar.tsx`.
+    -   Unused variables removed in `useRealtimeAudio`.
+- [x] **Dependency Check**: No remaining imports from old contexts.
+
+### Architecture Notes (Current)
+- `messages` already flow through Zustand (`chat-store`) and no longer through React Context.
+- Premature memoization (`memo`, `useMemo`, `useCallback`) was removed from active app code to avoid masking architecture issues.
+- Avatar metadata moved to a dedicated Zustand store (`avatar-store`) so route layout is context-free.
+
+### Remaining Improvement Targets
+- Ensure duplicate user transcripts are prevented when both typed text and realtime transcription arrive close together.
+- Add a small orchestration layer for realtime conversation item IDs (map user input -> response) to support deterministic message stitching.
+- Build currently blocked by local Rollup optional dependency resolution (`@rollup/rollup-linux-x64-gnu` missing). TypeScript passes for app sources.
 

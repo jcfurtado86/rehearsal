@@ -36,6 +36,19 @@ export const VISEMES = {
 
 export type VisemeValue = (typeof VISEMES)[keyof typeof VISEMES]
 
+type LipsyncInternal = {
+    analyser?: AnalyserNode
+    audioContext?: AudioContext
+    audioSource?: HTMLMediaElement
+    features?: unknown
+    history?: unknown[]
+    state?: string
+    viseme?: unknown
+    visemeStartTime?: number
+    __leiaSourceNode?: MediaStreamAudioSourceNode | null
+    __leiaSourceKey?: string
+}
+
 // ── Lazy singleton ──
 let _manager: LipsyncClass | null = null
 let _loadingPromise: Promise<LipsyncClass | null> | null = null
@@ -72,4 +85,121 @@ export async function initLipsync(): Promise<LipsyncClass | null> {
  */
 export function getLipsyncManager(): LipsyncClass | null {
     return _manager
+}
+
+function getAudioTracksSummary(stream: MediaStream) {
+    return stream.getAudioTracks().map((track) => ({
+        id: track.id,
+        label: track.label,
+        enabled: track.enabled,
+        muted: track.muted,
+        readyState: track.readyState,
+    }))
+}
+
+/**
+ * Connect LEIA output audio to lipsync.
+ * Supports regular `audio.src` and `audio.srcObject` (MediaStream).
+ */
+export function connectAudioToLipsync(audioEl: HTMLAudioElement): boolean {
+    const mgr = getLipsyncManager()
+    if (!mgr) {
+        console.warn('[Lipsync] connectAudioToLipsync called before manager init')
+        return false
+    }
+
+    const hasSrc = Boolean(audioEl.src && audioEl.src.trim().length > 0)
+    const stream = audioEl.srcObject instanceof MediaStream ? audioEl.srcObject : null
+    const hasStream = Boolean(stream && stream.getAudioTracks().length > 0)
+
+    console.log('[Lipsync] Connect request', {
+        hasSrc,
+        hasStream,
+        readyState: audioEl.readyState,
+        paused: audioEl.paused,
+        src: audioEl.src || '(empty)',
+        streamId: stream?.id ?? null,
+        tracks: stream ? getAudioTracksSummary(stream) : [],
+    })
+
+    if (hasSrc) {
+        try {
+            mgr.connectAudio(audioEl)
+            console.log('[Lipsync] Connected via audio.src')
+            return true
+        } catch (err) {
+            console.error('[Lipsync] connectAudio(audio.src) failed:', err)
+            return false
+        }
+    }
+
+    if (!hasStream || !stream) {
+        console.warn('[Lipsync] No compatible source on audio element (missing src/srcObject)')
+        return false
+    }
+
+    const internal = mgr as unknown as LipsyncInternal
+    if (!internal.audioContext || !internal.analyser) {
+        console.warn('[Lipsync] Internal analyser/audioContext not available')
+        return false
+    }
+
+    const sourceKey = `${stream.id}:${stream.getAudioTracks().map((t) => t.id).join(',')}`
+    if (internal.__leiaSourceKey === sourceKey && internal.__leiaSourceNode) {
+        console.log('[Lipsync] Stream already connected, skipping reconnect')
+        return true
+    }
+
+    try {
+        if (internal.audioContext.state === 'suspended') {
+            void internal.audioContext.resume().catch((err: unknown) => {
+                console.warn('[Lipsync] AudioContext resume failed:', err)
+            })
+        }
+
+        if (internal.__leiaSourceNode) {
+            internal.__leiaSourceNode.disconnect()
+            internal.__leiaSourceNode = null
+        }
+
+        // Keep the internal FSM aligned with connectAudio() behavior.
+        internal.history = []
+        internal.features = null
+        internal.state = 'silence'
+        internal.viseme = VISEMES.sil
+        internal.visemeStartTime = performance.now()
+        internal.audioSource = audioEl
+
+        const sourceNode = internal.audioContext.createMediaStreamSource(stream)
+        sourceNode.connect(internal.analyser)
+
+        internal.__leiaSourceNode = sourceNode
+        internal.__leiaSourceKey = sourceKey
+
+        console.log('[Lipsync] Connected via audio.srcObject MediaStream', {
+            sourceKey,
+            tracks: getAudioTracksSummary(stream),
+        })
+        return true
+    } catch (err) {
+        console.error('[Lipsync] Failed to connect MediaStream source:', err)
+        return false
+    }
+}
+
+export function disconnectLipsyncInput() {
+    const mgr = getLipsyncManager() as unknown as LipsyncInternal | null
+    if (!mgr) return
+
+    if (mgr.__leiaSourceNode) {
+        try {
+            mgr.__leiaSourceNode.disconnect()
+            console.log('[Lipsync] Disconnected MediaStream source node')
+        } catch (err) {
+            console.warn('[Lipsync] Failed to disconnect source node:', err)
+        }
+    }
+
+    mgr.__leiaSourceNode = null
+    mgr.__leiaSourceKey = undefined
 }

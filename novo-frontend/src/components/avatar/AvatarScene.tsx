@@ -1,9 +1,9 @@
-import { Suspense } from "react";
+import { Suspense, memo } from "react";
 import { Canvas } from "@react-three/fiber";
 import { Experience } from "./Experience";
 import { AvatarErrorBoundary } from "./AvatarErrorBoundary";
 
-export function AvatarScene() {
+export const AvatarScene = memo(function AvatarScene() {
     return (
         <AvatarErrorBoundary>
             <div className="w-full h-full bg-[#2d2d2d]">
@@ -19,4 +19,4 @@ export function AvatarScene() {
             </div>
         </AvatarErrorBoundary>
     );
-}
+});

@@ -3,17 +3,17 @@ import { Button } from "@/components/ui/button"
 import { AudioVisualizer } from "./audio-visualizer"
 import { AvatarScene } from "@/components/avatar/AvatarScene"
 import { useAudioStore } from "@/stores/audio-store"
-import { useAvatar } from "@/contexts/avatar-context"
+import { useAvatarStore } from "@/stores/avatar-store"
 import { motion, AnimatePresence } from "framer-motion"
-import { useEffect, useRef, useState } from "react"
+import { memo, useEffect, useRef } from "react"
 
-export function AvatarPanel() {
+export const AvatarPanel = memo(function AvatarPanel() {
     // Each selector subscribes to ONE slice → only re-renders when THAT value changes
     const isMuted = useAudioStore((s) => s.isMuted)
     const isConnected = useAudioStore((s) => s.isConnected)
     const toggleMute = useAudioStore((s) => s.toggleMute)
     const userMediaStream = useAudioStore((s) => s.userMediaStream)
-    const { scenarioTitle } = useAvatar()
+    const scenarioTitle = useAvatarStore((s) => s.scenarioTitle)
 
     return (
         <div className="flex flex-col h-full bg-secondary/30">
@@ -100,21 +100,23 @@ export function AvatarPanel() {
             </div>
         </div>
     )
-}
+})
 
 /**
  * Mic volume meter — has its own rapid state updates (rAF loop)
  * but because it's separate, those updates don't propagate up.
  */
-function MicVolumeMeter({ userAudioStream, isConnected }: { userAudioStream: MediaStream | null, isConnected: boolean }) {
-    const [inputVolume, setInputVolume] = useState(0)
+const MicVolumeMeter = memo(function MicVolumeMeter({ userAudioStream, isConnected }: { userAudioStream: MediaStream | null, isConnected: boolean }) {
     const analyserRef = useRef<AnalyserNode | null>(null)
     const audioCtxRef = useRef<AudioContext | null>(null)
     const animFrameRef = useRef<number>(0)
+    const fillRef = useRef<HTMLDivElement | null>(null)
 
     useEffect(() => {
         if (!userAudioStream || !isConnected) {
-            setInputVolume(0)
+            if (fillRef.current) {
+                fillRef.current.style.transform = "scaleX(0)"
+            }
             return
         }
 
@@ -131,6 +133,7 @@ function MicVolumeMeter({ userAudioStream, isConnected }: { userAudioStream: Med
             source.connect(analyser)
 
             const dataArray = new Uint8Array(analyser.frequencyBinCount)
+            let smoothed = 0
 
             const measure = () => {
                 if (!analyserRef.current) return
@@ -138,7 +141,11 @@ function MicVolumeMeter({ userAudioStream, isConnected }: { userAudioStream: Med
                 let sum = 0
                 for (let i = 0; i < dataArray.length; i++) sum += dataArray[i]
                 const avg = sum / dataArray.length / 255
-                setInputVolume(avg)
+                smoothed = smoothed * 0.78 + avg * 0.22
+                const normalized = Math.min(smoothed * 3, 1)
+                if (fillRef.current) {
+                    fillRef.current.style.transform = `scaleX(${normalized})`
+                }
                 animFrameRef.current = requestAnimationFrame(measure)
             }
             measure()
@@ -149,6 +156,9 @@ function MicVolumeMeter({ userAudioStream, isConnected }: { userAudioStream: Med
                 ctx.close().catch(() => { })
                 audioCtxRef.current = null
                 analyserRef.current = null
+                if (fillRef.current) {
+                    fillRef.current.style.transform = "scaleX(0)"
+                }
             }
         } catch (e) {
             console.error("Error initializing mic visualizer:", e)
@@ -159,12 +169,12 @@ function MicVolumeMeter({ userAudioStream, isConnected }: { userAudioStream: Med
         <div className="flex items-center gap-2">
             <Volume2 className="w-3 h-3 text-muted-foreground/60" />
             <div className="w-16 h-1 rounded-full bg-border overflow-hidden">
-                <motion.div
-                    animate={{ width: `${Math.min(inputVolume * 300, 100)}%` }}
-                    transition={{ duration: 0.05 }}
-                    className="h-full rounded-full bg-primary/50"
+                <div
+                    ref={fillRef}
+                    className="h-full rounded-full bg-primary/50 origin-left transition-transform duration-75 ease-linear"
+                    style={{ transform: "scaleX(0)" }}
                 />
             </div>
         </div>
     )
-}
+})

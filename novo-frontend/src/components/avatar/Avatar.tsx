@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF, useAnimations, useFBX } from "@react-three/drei";
 import * as THREE from "three";
-import { getLipsyncManager, VISEMES } from "@/lib/lipsync";
+import { getLipsyncManager, VISEMES, type VisemeValue } from "@/lib/lipsync";
 
 interface AvatarProps {
     position?: [number, number, number];
@@ -13,7 +13,7 @@ interface AvatarProps {
  * Set of vowel viseme strings — vowels get slower smoothing for
  * more natural mouth movement (matching the reference demo).
  */
-const VOWEL_VISEMES = new Set([
+const VOWEL_VISEMES = new Set<VisemeValue>([
     VISEMES.aa, VISEMES.E, VISEMES.I, VISEMES.O, VISEMES.U,
 ]);
 
@@ -23,15 +23,31 @@ export function Avatar({ position = [0, -3.5, 5], scale = 3 }: AvatarProps) {
     const group = useRef<THREE.Group>(null);
     const { actions } = useAnimations(idleAnimation, group);
     const [isBlinking, setIsBlinking] = useState(false);
+    const skinnedMeshesRef = useRef<THREE.SkinnedMesh[]>([]);
+    const visemeLogRef = useRef<VisemeValue | null>(null);
+    const visemeLogAtRef = useRef(0);
+    const managerReadyLoggedRef = useRef(false);
 
-    const skinnedMeshes = useMemo(() => {
+    useEffect(() => {
         const meshes: THREE.SkinnedMesh[] = [];
+        const morphTargetNames = new Set<string>();
         scene.traverse((child) => {
             if (child instanceof THREE.SkinnedMesh && child.morphTargetDictionary) {
                 meshes.push(child);
+                Object.keys(child.morphTargetDictionary).forEach((name) => morphTargetNames.add(name));
             }
         });
-        return meshes;
+        skinnedMeshesRef.current = meshes;
+
+        const visemeTargets = Object.values(VISEMES);
+        const missingVisemes = visemeTargets.filter((target) => !morphTargetNames.has(target));
+
+        console.log("[Lipsync][Avatar] Morph target scan", {
+            meshCount: meshes.length,
+            totalMorphTargets: morphTargetNames.size,
+            missingVisemeCount: missingVisemes.length,
+            missingVisemes,
+        });
     }, [scene]);
 
     useEffect(() => {
@@ -62,7 +78,7 @@ export function Avatar({ position = [0, -3.5, 5], scale = 3 }: AvatarProps) {
     }, []);
 
     const lerpMorphTarget = (target: string, value: number, speed: number) => {
-        skinnedMeshes.forEach((mesh) => {
+        skinnedMeshesRef.current.forEach((mesh) => {
             const index = mesh.morphTargetDictionary?.[target];
             if (index !== undefined && mesh.morphTargetInfluences) {
                 mesh.morphTargetInfluences[index] = THREE.MathUtils.lerp(
@@ -84,17 +100,41 @@ export function Avatar({ position = [0, -3.5, 5], scale = 3 }: AvatarProps) {
         // Once loaded and connectAudio() was called, processAudio() analyses
         // the current audio buffer and updates the viseme.
         const mgr = getLipsyncManager();
-        if (!mgr) return;
+        if (!mgr) {
+            if (!managerReadyLoggedRef.current) {
+                console.log("[Lipsync][Avatar] Lipsync manager not ready yet");
+                managerReadyLoggedRef.current = true;
+            }
+            return;
+        }
+
+        if (managerReadyLoggedRef.current) {
+            console.log("[Lipsync][Avatar] Lipsync manager became available");
+            managerReadyLoggedRef.current = false;
+        }
 
         mgr.processAudio();
-        const currentViseme = mgr.viseme;
-        const isVowel = VOWEL_VISEMES.has(currentViseme as string);
+        const currentViseme = mgr.viseme as VisemeValue;
+        const features = (mgr as { features?: { volume?: number; centroid?: number } }).features;
+
+        const now = performance.now();
+        if (visemeLogRef.current !== currentViseme && now - visemeLogAtRef.current > 120) {
+            visemeLogRef.current = currentViseme;
+            visemeLogAtRef.current = now;
+            console.log("[Lipsync][Avatar] Viseme changed", {
+                viseme: currentViseme,
+                volume: features?.volume ?? null,
+                centroid: features?.centroid ?? null,
+            });
+        }
+
+        const isVowel = VOWEL_VISEMES.has(currentViseme);
 
         // Smoothing values from the reference demo
-        lerpMorphTarget(currentViseme as string, 1, isVowel ? 0.2 : 0.4);
+        lerpMorphTarget(currentViseme, 1, isVowel ? 0.2 : 0.4);
 
         Object.values(VISEMES).forEach((v) => {
-            if (v !== (currentViseme as string)) {
+            if (v !== currentViseme) {
                 lerpMorphTarget(v, 0, isVowel ? 0.1 : 0.2);
             }
         });
