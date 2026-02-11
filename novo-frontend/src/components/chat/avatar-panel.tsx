@@ -28,7 +28,7 @@ export const AvatarPanel = memo(function AvatarPanel() {
                     <p className="text-[10px] font-sans font-semibold text-primary tracking-widest uppercase mb-0.5">
                         Cenario
                     </p>
-                    <h2 className="font-serif text-sm font-semibold text-foreground truncate">
+                    <h2 className="font-slab text-sm font-semibold text-foreground truncate">
                         {scenarioTitle || "Sessao de Treino"}
                     </h2>
                 </div>

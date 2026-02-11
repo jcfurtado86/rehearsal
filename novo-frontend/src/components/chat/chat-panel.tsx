@@ -48,7 +48,7 @@ export function ChatPanel() {
                         <MessageSquare className="w-4 h-4 text-primary" />
                     </div>
                     <div>
-                        <h3 className="text-sm font-serif font-semibold text-foreground">
+                        <h3 className="text-sm font-slab font-semibold text-foreground">
                             Conversa
                         </h3>
                         <p className="text-[10px] font-sans text-muted-foreground">

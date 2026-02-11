@@ -2,8 +2,9 @@ import { Bot, User, Copy, ThumbsUp, ThumbsDown } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { motion } from "framer-motion"
 import type { ChatMessage as Message } from "@/stores/chat-store"
+import { memo } from "react"
 
-function MessageActions() {
+const MessageActions = memo(function MessageActions() {
     return (
         <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
             <button
@@ -26,9 +27,9 @@ function MessageActions() {
             </button>
         </div>
     )
-}
+})
 
-export function ChatMessage({ message }: { message: Message }) {
+export const ChatMessage = memo(function ChatMessage({ message }: { message: Message }) {
     const isUser = message.role === "user"
 
     const formatTime = (date: Date) => {
@@ -107,4 +108,17 @@ export function ChatMessage({ message }: { message: Message }) {
             </div>
         </motion.div>
     )
-}
+}, (prev, next) => {
+    // Custom comparison to be absolutely sure we only re-render when strictly needed
+    // The previous analysis showed immutable updates, but 'message' is an object.
+    // If we rely on standard shallow compare ({message: m} === {message: m}), it works IF m is same ref.
+    // With Zustant store as analyzed:
+    // - New message: new ref.
+    // - Existing message unchanged: same ref.
+    // - Existing message updated (streaming): new ref.
+    // So standard React.memo is sufficient (shallow compare of props object).
+    // Props is { message: m }. Shallow compare checks prev.message === next.message.
+    // So default behavior is correct. I will remove this custom comparison function in the final output to keep it clean, 
+    // unless my deeper thought says otherwise. Use default.
+    return prev.message === next.message
+})

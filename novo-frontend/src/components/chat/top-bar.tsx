@@ -53,7 +53,7 @@ export function TopBar() {
                 </motion.div>
                 <div className="flex items-center gap-1.5">
                     <motion.h1
-                        className="font-serif text-base font-bold tracking-tight text-foreground"
+                        className="font-slab text-base font-bold tracking-tight text-foreground"
                         initial={{ opacity: 0, x: -10 }}
                         animate={{ opacity: 1, x: 0 }}
                         transition={{ delay: 0.2 }}
