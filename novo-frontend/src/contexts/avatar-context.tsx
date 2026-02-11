@@ -3,6 +3,7 @@ import {
     useContext,
     useState,
     useCallback,
+    useMemo,
     type ReactNode,
 } from 'react'
 
@@ -66,14 +67,14 @@ export function AvatarProvider({
         setTimeout(() => setIsAnimating(false), 300)
     }, [])
 
-    const value: AvatarContextValue = {
+    const value = useMemo<AvatarContextValue>(() => ({
         emotion,
         isAnimating,
         scenarioTitle,
         scenarioDescription,
         setEmotion: handleSetEmotion,
         setScenario,
-    }
+    }), [emotion, isAnimating, scenarioTitle, scenarioDescription, handleSetEmotion, setScenario])
 
     return (
         <AvatarContext.Provider value={value}>{children}</AvatarContext.Provider>

@@ -29,7 +29,7 @@ export function Avatar({ position = [0, -3.5, 5], scale = 3 }: AvatarProps) {
     }, [scene]);
 
     useEffect(() => {
-        const idleAction = actions["Idle"] || actions[Object.keys(actions)[0]];
+        const idleAction = actions.Idle || actions[Object.keys(actions)[0]];
         if (idleAction) {
             idleAction.reset().fadeIn(0.5).play();
         }
@@ -74,14 +74,7 @@ export function Avatar({ position = [0, -3.5, 5], scale = 3 }: AvatarProps) {
 
         lipsyncManager.processAudio();
         const currentViseme = lipsyncManager.viseme;
-        const isMediaStreamConnected = lipsyncManager.isMediaStreamConnected();
 
-        if (!isMediaStreamConnected) {
-            Object.values(VISEMES).forEach((viseme) => {
-                lerpMorphTarget(viseme as string, 0, 0.1);
-            });
-            return;
-        }
 
         const smoothing = VOWEL_VISEMES.has(currentViseme) ? 0.15 : 0.3;
         lerpMorphTarget(currentViseme, 1, smoothing);

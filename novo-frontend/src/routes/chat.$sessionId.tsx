@@ -20,17 +20,17 @@ function ChatRoute() {
 
     return (
         <ChatProvider initialSessionId={sessionId}>
-            <AudioProvider sessionId={sessionId} enabled={true}>
+            <AudioProvider sessionId={sessionId}>
                 <AvatarProvider>
                     <div className="flex flex-col h-dvh bg-background">
                         <TopBar />
                         <ResizablePanelGroup direction="horizontal" className="flex-1 min-h-0">
-                            <ResizablePanel defaultSize={38} minSize={25} maxSize={55}>
-                                <AvatarPanel />
+                            <ResizablePanel defaultSize={32} minSize={20} maxSize={45}>
+                                <ChatPanel />
                             </ResizablePanel>
                             <ResizableHandle withHandle />
-                            <ResizablePanel defaultSize={62} minSize={35}>
-                                <ChatPanel />
+                            <ResizablePanel defaultSize={68} minSize={45}>
+                                <AvatarPanel />
                             </ResizablePanel>
                         </ResizablePanelGroup>
                     </div>

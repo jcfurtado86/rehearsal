@@ -40,6 +40,7 @@ export type VisemeType = typeof VISEMES[keyof typeof VISEMES];
 class LipsyncMediaStreamManager {
     // Underlying wawa-lipsync instance (for HTMLMediaElement sources)
     private lipsync: any;
+    private pendingAudio: HTMLMediaElement | null = null;
 
     // MediaStream-specific audio nodes
     private audioContext: AudioContext | null = null;
@@ -78,6 +79,11 @@ class LipsyncMediaStreamManager {
                 import('wawa-lipsync').then((mod) => {
                     Lipsync = mod.Lipsync;
                     this.lipsync = new Lipsync({ fftSize: 2048, historySize: 10 });
+                    if (this.pendingAudio) {
+                        console.log('[Lipsync] Library loaded, connecting pending audio');
+                        this.lipsync.connectAudio(this.pendingAudio);
+                        this.pendingAudio = null;
+                    }
                 });
             }
         }
@@ -90,7 +96,7 @@ class LipsyncMediaStreamManager {
         if (this.isMediaStreamConnected()) {
             return this._viseme;
         }
-        return this.lipsync.viseme as VisemeType;
+        return (this.lipsync?.viseme as VisemeType) || VISEMES.sil;
     }
 
     /**
@@ -105,7 +111,12 @@ class LipsyncMediaStreamManager {
      */
     connectAudio(audio: HTMLMediaElement): void {
         this.disconnectMediaStream();
-        this.lipsync.connectAudio(audio);
+        if (this.lipsync) {
+            this.lipsync.connectAudio(audio);
+        } else {
+            console.log('[Lipsync] Library not loaded yet, queueing connectAudio');
+            this.pendingAudio = audio;
+        }
     }
 
     /**
@@ -114,6 +125,7 @@ class LipsyncMediaStreamManager {
     connectMediaStream(stream: MediaStream): void {
         // Skip if same stream is already connected
         if (this.connectedStream === stream && this.mediaStreamSource) {
+            console.log("[Lipsync] Stream already connected, skipping");
             return;
         }
 
@@ -122,19 +134,23 @@ class LipsyncMediaStreamManager {
 
         // Check if stream has audio tracks
         const audioTracks = stream.getAudioTracks();
+        console.log("[Lipsync] Audio tracks:", audioTracks.length, audioTracks.map(t => ({ id: t.id, enabled: t.enabled, muted: t.muted, readyState: t.readyState })));
         if (audioTracks.length === 0) {
-            console.warn("[LipsyncMediaStream] No audio tracks in stream");
+            console.warn("[Lipsync] No audio tracks in stream");
             return;
         }
 
         try {
-            // Create audio context for analysis
-            this.audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+            const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+            this.audioContext = new AudioCtx();
 
             // Resume if suspended (required for user interaction policy)
             if (this.audioContext.state === "suspended") {
-                this.audioContext.resume();
+                this.audioContext.resume().then(() => {
+                    console.log("[Lipsync] AudioContext resumed successfully");
+                });
             }
+            console.log("[Lipsync] AudioContext state:", this.audioContext.state, "sampleRate:", this.audioContext.sampleRate);
 
             // Create analyser node
             this.analyser = this.audioContext.createAnalyser();
@@ -145,14 +161,14 @@ class LipsyncMediaStreamManager {
             // Create source from MediaStream
             this.mediaStreamSource = this.audioContext.createMediaStreamSource(stream);
 
-            // Connect source to analyser (not to destination - audio plays through WebRTC)
+            // Connect source to analyser (not to destination - audio plays through the <audio> element)
             this.mediaStreamSource.connect(this.analyser);
 
             this.connectedStream = stream;
             this.history = [];
-            console.log("[LipsyncMediaStream] Connected to MediaStream:", stream.id);
+            console.log("[Lipsync] Connected to MediaStream:", stream.id);
         } catch (error) {
-            console.error("[LipsyncMediaStream] Failed to connect MediaStream:", error);
+            console.error("[Lipsync] Failed to connect MediaStream:", error);
             this.disconnectMediaStream();
         }
     }
@@ -164,14 +180,14 @@ class LipsyncMediaStreamManager {
         if (this.mediaStreamSource) {
             try {
                 this.mediaStreamSource.disconnect();
-            } catch (e) { /* ignore */ }
+            } catch (_e) { /* ignore */ }
             this.mediaStreamSource = null;
         }
 
         if (this.audioContext) {
             try {
                 this.audioContext.close();
-            } catch (e) { /* ignore */ }
+            } catch (_e) { /* ignore */ }
             this.audioContext = null;
         }
 
@@ -197,7 +213,7 @@ class LipsyncMediaStreamManager {
         if (this.isMediaStreamConnected()) {
             this.processMediaStreamAudio();
         } else {
-            this.lipsync.processAudio();
+            this.lipsync?.processAudio();
         }
     }
 
@@ -209,21 +225,28 @@ class LipsyncMediaStreamManager {
             return;
         }
 
+        // Ensure context is running
+        if (this.audioContext.state === 'suspended') {
+            this.audioContext.resume();
+            return;
+        }
+
         // Get frequency data
         this.analyser.getByteFrequencyData(this.dataArray as Uint8Array<ArrayBuffer>);
 
         const sampleRate = this.audioContext.sampleRate;
         const binCount = this.analyser.frequencyBinCount;
         const binWidth = sampleRate / (binCount * 2);
+        const dataLen = this.dataArray.length;
 
         // Calculate band energies
         const bandEnergies = this.bands.map(({ start, end }) => {
             const startBin = Math.round(start / binWidth);
-            const endBin = Math.min(Math.round(end / binWidth), this.dataArray!.length - 1);
+            const endBin = Math.min(Math.round(end / binWidth), dataLen - 1);
             let sum = 0;
             let count = 0;
             for (let i = startBin; i <= endBin; i++) {
-                sum += this.dataArray![i] / 255;
+                sum += (this.dataArray as Uint8Array)[i] / 255;
                 count++;
             }
             return count > 0 ? sum / count : 0;
@@ -232,9 +255,9 @@ class LipsyncMediaStreamManager {
         // Calculate spectral centroid
         let sumAmplitude = 0;
         let weightedSum = 0;
-        for (let i = 0; i < this.dataArray.length; i++) {
+        for (let i = 0; i < dataLen; i++) {
             const freq = i * binWidth;
-            const amp = this.dataArray[i] / 255;
+            const amp = (this.dataArray as Uint8Array)[i] / 255;
             sumAmplitude += amp;
             weightedSum += freq * amp;
         }

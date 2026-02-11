@@ -5,83 +5,15 @@ import { AvatarScene } from "@/components/avatar/AvatarScene"
 import { useAudio } from "@/contexts/audio-context"
 import { useAvatar } from "@/contexts/avatar-context"
 import { motion, AnimatePresence } from "framer-motion"
-import { useEffect, useRef, useState } from "react"
+import { memo, useEffect, useRef, useState } from "react"
 import { lipsyncManager } from "@/lib/lipsync"
 
+// Memoize AvatarScene to prevent re-rendering when parent state changes
+const MemoizedAvatarScene = memo(AvatarScene)
+
 export function AvatarPanel() {
-    const { isMuted, isConnected, toggleMute, leiaAudioStream, userAudioStream } = useAudio()
+    const { isMuted, isConnected, toggleMute, leiaAudioRef, userAudioStream } = useAudio()
     const { scenarioTitle } = useAvatar()
-    const lastStreamRef = useRef<MediaStream | null>(null)
-    const [inputVolume, setInputVolume] = useState(0)
-    const analyserRef = useRef<AnalyserNode | null>(null)
-    const audioCtxRef = useRef<AudioContext | null>(null)
-    const animFrameRef = useRef<number>(0)
-
-    /**
-     * Connect LEIA audio stream to lipsync manager
-     */
-    useEffect(() => {
-        if (leiaAudioStream && leiaAudioStream !== lastStreamRef.current) {
-            console.log('[AvatarPanel] Connecting LEIA audio to lipsync')
-
-            if (lastStreamRef.current) {
-                lipsyncManager.disconnectMediaStream()
-            }
-
-            lipsyncManager.connectMediaStream(leiaAudioStream)
-            lastStreamRef.current = leiaAudioStream
-        }
-
-        return () => {
-            if (lastStreamRef.current) {
-                lipsyncManager.disconnectMediaStream()
-                lastStreamRef.current = null
-            }
-        }
-    }, [leiaAudioStream])
-
-    /**
-     * Real-time mic volume meter
-     */
-    useEffect(() => {
-        if (!userAudioStream || !isConnected) {
-            setInputVolume(0)
-            return
-        }
-
-        const ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)()
-        audioCtxRef.current = ctx
-        const analyser = ctx.createAnalyser()
-        analyser.fftSize = 256
-        analyser.smoothingTimeConstant = 0.4
-        analyserRef.current = analyser
-
-        const source = ctx.createMediaStreamSource(userAudioStream)
-        source.connect(analyser)
-
-        const dataArray = new Uint8Array(analyser.frequencyBinCount)
-
-        const measure = () => {
-            analyser.getByteFrequencyData(dataArray)
-            let sum = 0
-            for (let i = 0; i < dataArray.length; i++) {
-                sum += dataArray[i]
-            }
-            const avg = sum / dataArray.length / 255 // normalise 0..1
-            setInputVolume(avg)
-            animFrameRef.current = requestAnimationFrame(measure)
-        }
-
-        measure()
-
-        return () => {
-            cancelAnimationFrame(animFrameRef.current)
-            source.disconnect()
-            ctx.close().catch(() => { })
-            audioCtxRef.current = null
-            analyserRef.current = null
-        }
-    }, [userAudioStream, isConnected])
 
     return (
         <div className="flex flex-col h-full bg-secondary/30">
@@ -102,18 +34,15 @@ export function AvatarPanel() {
                 </div>
             </motion.div>
 
-            {/* Avatar area - Real Three.js Canvas */}
+            {/* Avatar area */}
             <div className="relative flex-1 flex items-center justify-center overflow-hidden bg-gradient-to-b from-secondary/20 via-background to-secondary/40">
-                <AvatarScene />
+                <MemoizedAvatarScene />
+                {/* Lipsync connector — connects the <audio> element to wawa-lipsync */}
+                <LipsyncConnector leiaAudioRef={leiaAudioRef} />
             </div>
 
             {/* Audio controls */}
-            <motion.div
-                initial={{ y: 20, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ delay: 0.4, duration: 0.4 }}
-                className="border-t border-border/60 bg-card/80 backdrop-blur-sm"
-            >
+            <div className="border-t border-border/60 bg-card/80 backdrop-blur-sm">
                 {/* Connection + Volume */}
                 <div className="flex items-center justify-between px-5 py-2 border-b border-border/40">
                     <div className="flex items-center gap-2">
@@ -126,16 +55,7 @@ export function AvatarPanel() {
                             {isConnected ? "Conectado" : "Desconectado"}
                         </span>
                     </div>
-                    <div className="flex items-center gap-2">
-                        <Volume2 className="w-3 h-3 text-muted-foreground/60" />
-                        <div className="w-16 h-1 rounded-full bg-border overflow-hidden">
-                            <motion.div
-                                animate={{ width: `${Math.min(inputVolume * 300, 100)}%` }}
-                                transition={{ duration: 0.05 }}
-                                className="h-full rounded-full bg-primary/50"
-                            />
-                        </div>
-                    </div>
+                    <MicVolumeMeter userAudioStream={userAudioStream} isConnected={isConnected} />
                 </div>
 
                 {/* Waveform */}
@@ -179,7 +99,112 @@ export function AvatarPanel() {
                         </Button>
                     </motion.div>
                 </div>
-            </motion.div>
+            </div>
+        </div>
+    )
+}
+
+/**
+ * Connects the <audio> element to wawa-lipsync using lipsyncManager.connectAudio(),
+ * exactly like the reference demo. This is the correct approach — wawa-lipsync
+ * handles all the FFT analysis internally when given an HTMLAudioElement.
+ */
+function LipsyncConnector({ leiaAudioRef }: { leiaAudioRef: React.RefObject<HTMLAudioElement | null> }) {
+    const connectedRef = useRef(false)
+
+    useEffect(() => {
+        const el = leiaAudioRef.current
+        if (!el) return
+
+        // Connect when audio starts playing
+        const handlePlay = () => {
+            if (!connectedRef.current) {
+                console.log('[Lipsync] Connecting audio element to lipsync manager')
+                lipsyncManager.connectAudio(el)
+                connectedRef.current = true
+            }
+        }
+
+        // If already playing, connect immediately
+        if (!el.paused && el.srcObject) {
+            handlePlay()
+        }
+
+        el.addEventListener('play', handlePlay)
+
+        return () => {
+            el.removeEventListener('play', handlePlay)
+            // Don't disconnect on cleanup — the lipsync should persist
+            // as long as the audio element exists
+        }
+    }, [leiaAudioRef])
+
+    return null // No DOM output
+}
+
+/**
+ * Separated mic volume meter so its frequent state updates
+ * don't re-render the parent AvatarPanel
+ */
+function MicVolumeMeter({ userAudioStream, isConnected }: { userAudioStream: MediaStream | null, isConnected: boolean }) {
+    const [inputVolume, setInputVolume] = useState(0)
+    const analyserRef = useRef<AnalyserNode | null>(null)
+    const audioCtxRef = useRef<AudioContext | null>(null)
+    const animFrameRef = useRef<number>(0)
+
+    useEffect(() => {
+        if (!userAudioStream || !isConnected) {
+            setInputVolume(0)
+            return
+        }
+
+        try {
+            const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+            const ctx = new AudioCtx()
+            audioCtxRef.current = ctx
+            const analyser = ctx.createAnalyser()
+            analyser.fftSize = 256
+            analyser.smoothingTimeConstant = 0.4
+            analyserRef.current = analyser
+
+            const source = ctx.createMediaStreamSource(userAudioStream)
+            source.connect(analyser)
+
+            const dataArray = new Uint8Array(analyser.frequencyBinCount)
+
+            const measure = () => {
+                if (!analyserRef.current) return
+                analyserRef.current.getByteFrequencyData(dataArray)
+                let sum = 0
+                for (let i = 0; i < dataArray.length; i++) sum += dataArray[i]
+                const avg = sum / dataArray.length / 255
+                setInputVolume(avg)
+                animFrameRef.current = requestAnimationFrame(measure)
+            }
+            measure()
+
+            return () => {
+                cancelAnimationFrame(animFrameRef.current)
+                source.disconnect()
+                ctx.close().catch(() => {})
+                audioCtxRef.current = null
+                analyserRef.current = null
+            }
+        } catch (e) {
+            console.error("Error initializing mic visualizer:", e)
+        }
+    }, [userAudioStream, isConnected])
+
+    return (
+        <div className="flex items-center gap-2">
+            <Volume2 className="w-3 h-3 text-muted-foreground/60" />
+            <div className="w-16 h-1 rounded-full bg-border overflow-hidden">
+                <motion.div
+                    animate={{ width: `${Math.min(inputVolume * 300, 100)}%` }}
+                    transition={{ duration: 0.05 }}
+                    className="h-full rounded-full bg-primary/50"
+                />
+            </div>
         </div>
     )
 }

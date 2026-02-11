@@ -1,3 +1,4 @@
+import { useCallback } from "react"
 import { ChatMessage } from "./chat-message"
 import { ChatInput } from "./chat-input"
 import { TypingIndicator } from "./typing-indicator"
@@ -7,8 +8,24 @@ import { MessageSquare, Sparkles, Wifi, WifiOff } from "lucide-react"
 import { motion } from "framer-motion"
 
 export function ChatPanel() {
-    const { messages, isTyping, scrollRef, sendMessage, sessionId } = useChat()
-    const { isConnected, audioMode } = useAudio()
+    const { messages, isTyping, scrollRef, sessionId, addRealtimeMessage } = useChat()
+    const { isConnected, sendTextMessage } = useAudio()
+
+    /**
+     * Send typed text via the Realtime API data channel.
+     * Also add the user's message to the chat so it appears immediately.
+     */
+    const handleSend = useCallback((text: string) => {
+        // Add user message to chat history
+        addRealtimeMessage({
+            role: 'user',
+            content: text,
+            id: `user-text-${Date.now()}`,
+            createdAt: new Date().toISOString(),
+        })
+        // Send to Realtime API (AI will respond with audio + transcript)
+        sendTextMessage(text)
+    }, [addRealtimeMessage, sendTextMessage])
 
     return (
         <div className="flex flex-col h-full min-w-0 bg-background">
@@ -23,7 +40,7 @@ export function ChatPanel() {
                             Conversa
                         </h3>
                         <p className="text-[10px] font-sans text-muted-foreground">
-                            Sessão {sessionId ? `#${sessionId.slice(0, 8)}` : ""} &middot; {audioMode === "audio" ? "Modo áudio" : "Modo texto"}
+                            Sessão {sessionId ? `#${sessionId.slice(0, 8)}` : ""}
                         </p>
                     </div>
                 </div>
@@ -36,9 +53,10 @@ export function ChatPanel() {
                             <WifiOff className="w-2.5 h-2.5 text-muted-foreground/50" />
                         )}
                         <span className="text-[9px] font-sans text-muted-foreground">
-                            {isConnected ? "Online" : "Offline"}
+                            {isConnected ? "Online" : "Conectando..."}
                         </span>
                     </div>
+
                     {/* Message count */}
                     <motion.div
                         key={messages.length}
@@ -49,19 +67,15 @@ export function ChatPanel() {
                     >
                         <Sparkles className="w-3 h-3 text-primary" />
                         <span className="text-[10px] font-sans font-medium text-muted-foreground">
-                            {messages.length} mensagens
+                            {messages.length}
                         </span>
                     </motion.div>
                 </div>
             </div>
 
-            {/* Messages - scrollable area with auto-scroll */}
-            <div
-                ref={scrollRef}
-                className="flex-1 overflow-y-auto px-5 py-4"
-            >
+            {/* Messages */}
+            <div ref={scrollRef} className="flex-1 overflow-y-auto px-5 py-4">
                 <div className="max-w-3xl mx-auto flex flex-col gap-4">
-                    {/* Session start indicator */}
                     <div className="flex items-center justify-center py-3">
                         <motion.div
                             initial={{ opacity: 0, scale: 0.9 }}
@@ -76,7 +90,6 @@ export function ChatPanel() {
                             <div className="w-1 h-1 rounded-full bg-primary" />
                         </motion.div>
                     </div>
-
                     {messages.map((msg) => (
                         <ChatMessage key={msg.id} message={msg} />
                     ))}
@@ -84,8 +97,7 @@ export function ChatPanel() {
                 </div>
             </div>
 
-            {/* Message input */}
-            <ChatInput onSend={sendMessage} disabled={isTyping} />
+            <ChatInput onSend={handleSend} disabled={isTyping} />
         </div>
     )
 }

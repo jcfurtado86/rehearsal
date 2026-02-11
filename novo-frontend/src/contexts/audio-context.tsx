@@ -1,41 +1,22 @@
 import {
     createContext,
     useContext,
-    useState,
-    useCallback,
     useRef,
     useEffect,
+    useMemo,
     type ReactNode,
 } from 'react'
 import { useRealtimeAudio } from '@/hooks/useRealtimeAudio'
-
-// ─── Types ───────────────────────────────────────────────────────────
-export type AudioMode = 'text' | 'audio'
+import { useChat } from './chat-context'
 
 interface AudioContextValue {
-    /** Current audio mode */
-    audioMode: AudioMode
-    /** Whether microphone is muted */
     isMuted: boolean
-    /** WebRTC connection status */
     isConnected: boolean
-    /** Whether LEIA is currently speaking */
     isLeiaSpeaking: boolean
-    /** Whether LEIA is generating a response */
     isLeiaGenerating: boolean
-    /** LEIA's audio stream for lipsync */
-    leiaAudioStream: MediaStream | null
-    /** User's microphone stream */
+    leiaAudioRef: React.RefObject<HTMLAudioElement | null>
     userAudioStream: MediaStream | null
-    /** Audio element ref for LEIA's voice */
-    audioElementRef: HTMLAudioElement | null
-
-    // ─── Actions ───────────────────────────────────────────────────────
-    /** Toggle audio mode (text <-> audio) */
-    toggleAudioMode: () => void
-    /** Toggle microphone mute */
     toggleMute: () => void
-    /** Send text message in audio mode */
     sendTextMessage: (text: string) => void
 }
 
@@ -44,82 +25,82 @@ const AudioContext = createContext<AudioContextValue | null>(null)
 export function AudioProvider({
     children,
     sessionId,
-    enabled = false,
 }: {
     children: ReactNode
     sessionId: string
-    enabled?: boolean
 }) {
-    const [audioMode, setAudioMode] = useState<AudioMode>('text')
-    const audioElementRef = useRef<HTMLAudioElement | null>(null)
+    const { addRealtimeMessage, isLoaded } = useChat()
 
-    /**
-     * Integrate useRealtimeAudio hook
-     */
+    // Store in ref to avoid re-creating callbacks
+    const addMessageRef = useRef(addRealtimeMessage)
+    useEffect(() => { addMessageRef.current = addRealtimeMessage })
+
+    // Ref to the <audio> element that plays LEIA's voice
+    const leiaAudioRef = useRef<HTMLAudioElement | null>(null)
+
     const {
         isConnected,
         isMuted,
         isLeiaSpeaking,
+        isLeiaGenerating,
         leiaAudioStream,
         mediaStream: userAudioStream,
-        audioElement,
         toggleMute,
         sendTextMessage,
     } = useRealtimeAudio({
         sessionId,
-        enabled: audioMode === 'audio' && enabled,
-        onTranscriptDelta: (delta, isLeia) => {
-            // Handle transcription deltas if needed
-            console.log('[Audio] Transcript delta:', { delta, isLeia })
-        },
-        onTranscriptComplete: (transcript, isLeia, timestamp, sequence) => {
-            // Handle completed transcriptions if needed
-            console.log('[Audio] Transcript complete:', {
-                transcript,
-                isLeia,
-                timestamp,
-                sequence,
+        // Only connect after the session is loaded in the DB
+        enabled: isLoaded,
+        onTranscriptComplete: (transcript, isLeia, timestamp) => {
+            addMessageRef.current({
+                role: isLeia ? 'assistant' : 'user',
+                content: transcript,
+                id: `${isLeia ? 'asst' : 'user'}-rt-${timestamp.getTime()}`,
+                createdAt: timestamp.toISOString(),
             })
         },
         onError: (error) => {
-            console.error('[Audio] Realtime audio error:', error)
+            console.error('[Audio] Realtime error:', error)
         },
         onConnectionChange: (connected) => {
-            console.log('[Audio] Connection status:', connected)
+            console.log('[Audio] Connection:', connected)
         },
     })
 
-    /**
-     * Store audio element ref from hook
-     */
+    // When leiaAudioStream changes, attach it to the <audio> element
     useEffect(() => {
-        if (audioElement) {
-            audioElementRef.current = audioElement
+        const el = leiaAudioRef.current
+        if (el && leiaAudioStream) {
+            el.srcObject = leiaAudioStream
+            el.play().catch((e) => console.warn('[Audio] Autoplay blocked:', e))
         }
-    }, [audioElement])
+    }, [leiaAudioStream])
 
-    /**
-     * Toggle audio mode
-     */
-    const toggleAudioMode = useCallback(() => {
-        setAudioMode((current) => (current === 'text' ? 'audio' : 'text'))
-    }, [])
-
-    const value: AudioContextValue = {
-        audioMode,
+    // Memoize context value to prevent unnecessary re-renders of consumers
+    const value = useMemo<AudioContextValue>(() => ({
         isMuted,
         isConnected,
         isLeiaSpeaking,
-        isLeiaGenerating: false, // Can be enhanced with state from useRealtimeAudio
-        leiaAudioStream,
+        isLeiaGenerating,
+        leiaAudioRef,
         userAudioStream,
-        audioElementRef: audioElementRef.current,
-        toggleAudioMode,
         toggleMute,
         sendTextMessage,
-    }
+    }), [
+        isMuted, isConnected, isLeiaSpeaking, isLeiaGenerating,
+        userAudioStream, toggleMute, sendTextMessage,
+    ])
 
-    return <AudioContext.Provider value={value}>{children}</AudioContext.Provider>
+    return (
+        <AudioContext.Provider value={value}>
+            {children}
+            {/* Hidden audio element that plays LEIA's voice. 
+                The lipsync system connects to this element via ref. */}
+            <audio ref={leiaAudioRef} autoPlay playsInline style={{ display: 'none' }}>
+                <track kind="captions" />
+            </audio>
+        </AudioContext.Provider>
+    )
 }
 
 export function useAudio() {
