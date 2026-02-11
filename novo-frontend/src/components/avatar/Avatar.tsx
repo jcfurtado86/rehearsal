@@ -2,14 +2,20 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF, useAnimations, useFBX } from "@react-three/drei";
 import * as THREE from "three";
-import { lipsyncManager, VISEMES } from "@/lib/lipsync";
+import { getLipsyncManager, VISEMES } from "@/lib/lipsync";
 
 interface AvatarProps {
     position?: [number, number, number];
     scale?: number;
 }
 
-const VOWEL_VISEMES = new Set(["aa", "O", "U", "E", "I"]);
+/**
+ * Set of vowel viseme strings — vowels get slower smoothing for
+ * more natural mouth movement (matching the reference demo).
+ */
+const VOWEL_VISEMES = new Set([
+    VISEMES.aa, VISEMES.E, VISEMES.I, VISEMES.O, VISEMES.U,
+]);
 
 export function Avatar({ position = [0, -3.5, 5], scale = 3 }: AvatarProps) {
     const { scene } = useGLTF("/models/674d75af3c0313725248ed0d.glb");
@@ -69,19 +75,27 @@ export function Avatar({ position = [0, -3.5, 5], scale = 3 }: AvatarProps) {
     };
 
     useFrame(() => {
+        // Blinking
         lerpMorphTarget("eyeBlinkLeft", isBlinking ? 1 : 0, 0.5);
         lerpMorphTarget("eyeBlinkRight", isBlinking ? 1 : 0, 0.5);
 
-        lipsyncManager.processAudio();
-        const currentViseme = lipsyncManager.viseme;
+        // LIPSYNC
+        // getLipsyncManager() returns null on SSR or before the library loads.
+        // Once loaded and connectAudio() was called, processAudio() analyses
+        // the current audio buffer and updates the viseme.
+        const mgr = getLipsyncManager();
+        if (!mgr) return;
 
+        mgr.processAudio();
+        const currentViseme = mgr.viseme;
+        const isVowel = VOWEL_VISEMES.has(currentViseme as string);
 
-        const smoothing = VOWEL_VISEMES.has(currentViseme) ? 0.15 : 0.3;
-        lerpMorphTarget(currentViseme, 1, smoothing);
+        // Smoothing values from the reference demo
+        lerpMorphTarget(currentViseme as string, 1, isVowel ? 0.2 : 0.4);
 
-        Object.values(VISEMES).forEach((viseme) => {
-            if (viseme !== currentViseme) {
-                lerpMorphTarget(viseme as string, 0, smoothing * 0.5);
+        Object.values(VISEMES).forEach((v) => {
+            if (v !== (currentViseme as string)) {
+                lerpMorphTarget(v, 0, isVowel ? 0.1 : 0.2);
             }
         });
     });

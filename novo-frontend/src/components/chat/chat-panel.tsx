@@ -1,29 +1,41 @@
-import { useCallback } from "react"
+import { useCallback, useRef, useEffect } from "react"
 import { ChatMessage } from "./chat-message"
 import { ChatInput } from "./chat-input"
 import { TypingIndicator } from "./typing-indicator"
-import { useChat } from "@/contexts/chat-context"
-import { useAudio } from "@/contexts/audio-context"
+import { useChatStore } from "@/stores/chat-store"
+import { useAudioStore } from "@/stores/audio-store"
 import { MessageSquare, Sparkles, Wifi, WifiOff } from "lucide-react"
 import { motion } from "framer-motion"
 
 export function ChatPanel() {
-    const { messages, isTyping, scrollRef, sessionId, addRealtimeMessage } = useChat()
-    const { isConnected, sendTextMessage } = useAudio()
+    // Zustand selectors — each subscribes to ONE slice
+    const messages = useChatStore((s) => s.messages)
+    const isTyping = useChatStore((s) => s.isTyping)
+    const sessionId = useChatStore((s) => s.sessionId)
+    const isConnected = useAudioStore((s) => s.isConnected)
+    const sendTextMessage = useAudioStore((s) => s.sendTextMessage)
+    const addRealtimeMessage = useChatStore((s) => s.addRealtimeMessage)
+
+    const scrollRef = useRef<HTMLDivElement | null>(null)
+
+    // Auto-scroll to bottom on new messages
+    useEffect(() => {
+        if (scrollRef.current) {
+            scrollRef.current.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
+        }
+    }, [messages])
 
     /**
      * Send typed text via the Realtime API data channel.
      * Also add the user's message to the chat so it appears immediately.
      */
     const handleSend = useCallback((text: string) => {
-        // Add user message to chat history
         addRealtimeMessage({
             role: 'user',
             content: text,
             id: `user-text-${Date.now()}`,
             createdAt: new Date().toISOString(),
         })
-        // Send to Realtime API (AI will respond with audio + transcript)
         sendTextMessage(text)
     }, [addRealtimeMessage, sendTextMessage])
 

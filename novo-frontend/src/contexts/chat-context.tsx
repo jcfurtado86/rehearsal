@@ -12,7 +12,17 @@ import { getOrCreateSession, sendChatMessage, type ChatMessage } from '@/server/
 
 export type { ChatMessage as Message } from '@/server/chat.functions'
 
-interface ChatContextValue {
+/* ────────────────────────────────────────────────────────────────────
+ * Split into TWO contexts:
+ *
+ *  1. ChatDataContext    — messages, isSending, isTyping, sessionId, …
+ *     Re-renders consumers only when data actually changes.
+ *
+ *  2. ChatActionsContext — sendMessage, addRealtimeMessage, scrollToBottom, …
+ *     Stable references (empty deps + refs), NEVER triggers re-render.
+ * ──────────────────────────────────────────────────────────────────── */
+
+interface ChatDataValue {
     messages: ChatMessage[]
     isSending: boolean
     isTyping: boolean
@@ -20,6 +30,9 @@ interface ChatContextValue {
     sessionId: string | null
     failedMessage: string | null
     isLoaded: boolean
+}
+
+interface ChatActionsValue {
     sendMessage: (content: string) => Promise<void>
     clearMessages: () => void
     scrollToBottom: () => void
@@ -27,7 +40,8 @@ interface ChatContextValue {
     addRealtimeMessage: (message: ChatMessage) => void
 }
 
-const ChatContext = createContext<ChatContextValue | null>(null)
+const ChatDataContext = createContext<ChatDataValue | null>(null)
+const ChatActionsContext = createContext<ChatActionsValue | null>(null)
 
 export function ChatProvider({
     children,
@@ -71,7 +85,8 @@ export function ChatProvider({
         loadSession()
     }, [initialSessionId])
 
-    // Stable sendMessage — reads current values from refs, never changes reference
+    // ── Stable callbacks (empty deps — read from refs) ──
+
     const sendMessage = useCallback(async (content: string) => {
         const sid = sessionIdRef.current
         if (!sid || !content.trim() || isSendingRef.current) return
@@ -121,9 +136,8 @@ export function ChatProvider({
             setIsSending(false)
             setIsTyping(false)
         }
-    }, []) // Empty deps — reads from refs
+    }, [])
 
-    // Stable addRealtimeMessage
     const addRealtimeMessage = useCallback((message: ChatMessage) => {
         setMessages((prev) => {
             if (prev.some(m => m.id === message.id)) return prev
@@ -135,7 +149,6 @@ export function ChatProvider({
         })
     }, [])
 
-    // Stable retryFailedMessage
     const retryFailedMessage = useCallback(() => {
         const fm = failedMessageRef.current
         if (fm) { setFailedMessage(null); sendMessage(fm) }
@@ -151,21 +164,42 @@ export function ChatProvider({
 
     useEffect(() => { scrollToBottom() }, [messages, scrollToBottom])
 
-    // Memoize context value — callbacks are now all stable (empty deps),
-    // so value only changes when actual data changes (messages, isSending, etc.)
-    const value = useMemo<ChatContextValue>(() => ({
+    // ── Data context — changes when messages/state change ──
+    const dataValue = useMemo<ChatDataValue>(() => ({
         messages, isSending, isTyping, scrollRef, sessionId, failedMessage, isLoaded,
-        sendMessage, clearMessages, scrollToBottom, retryFailedMessage, addRealtimeMessage,
     }), [
         messages, isSending, isTyping, sessionId, failedMessage, isLoaded,
-        sendMessage, clearMessages, scrollToBottom, retryFailedMessage, addRealtimeMessage,
     ])
 
-    return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>
+    // ── Actions context — NEVER changes (all callbacks have stable identity) ──
+    const actionsValue = useMemo<ChatActionsValue>(() => ({
+        sendMessage, clearMessages, scrollToBottom, retryFailedMessage, addRealtimeMessage,
+    }), [sendMessage, clearMessages, scrollToBottom, retryFailedMessage, addRealtimeMessage])
+
+    return (
+        <ChatDataContext.Provider value={dataValue}>
+            <ChatActionsContext.Provider value={actionsValue}>
+                {children}
+            </ChatActionsContext.Provider>
+        </ChatDataContext.Provider>
+    )
 }
 
-export function useChat() {
-    const context = useContext(ChatContext)
-    if (!context) throw new Error('useChat must be used within a ChatProvider')
+/** Hook for components that read chat data (messages, isTyping, etc.) */
+export function useChatData() {
+    const context = useContext(ChatDataContext)
+    if (!context) throw new Error('useChatData must be used within a ChatProvider')
     return context
+}
+
+/** Hook for components that only need actions (sendMessage, addRealtimeMessage, etc.) */
+export function useChatActions() {
+    const context = useContext(ChatActionsContext)
+    if (!context) throw new Error('useChatActions must be used within a ChatProvider')
+    return context
+}
+
+/** Convenience hook — backwards compatible, returns both data + actions */
+export function useChat() {
+    return { ...useChatData(), ...useChatActions() }
 }

@@ -2,17 +2,17 @@ import { Mic, MicOff, Volume2, Wifi, WifiOff } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { AudioVisualizer } from "./audio-visualizer"
 import { AvatarScene } from "@/components/avatar/AvatarScene"
-import { useAudio } from "@/contexts/audio-context"
+import { useAudioStore } from "@/stores/audio-store"
 import { useAvatar } from "@/contexts/avatar-context"
 import { motion, AnimatePresence } from "framer-motion"
-import { memo, useEffect, useRef, useState } from "react"
-import { lipsyncManager } from "@/lib/lipsync"
-
-// Memoize AvatarScene to prevent re-rendering when parent state changes
-const MemoizedAvatarScene = memo(AvatarScene)
+import { useEffect, useRef, useState } from "react"
 
 export function AvatarPanel() {
-    const { isMuted, isConnected, toggleMute, leiaAudioRef, userAudioStream } = useAudio()
+    // Each selector subscribes to ONE slice → only re-renders when THAT value changes
+    const isMuted = useAudioStore((s) => s.isMuted)
+    const isConnected = useAudioStore((s) => s.isConnected)
+    const toggleMute = useAudioStore((s) => s.toggleMute)
+    const userMediaStream = useAudioStore((s) => s.userMediaStream)
     const { scenarioTitle } = useAvatar()
 
     return (
@@ -36,9 +36,7 @@ export function AvatarPanel() {
 
             {/* Avatar area */}
             <div className="relative flex-1 flex items-center justify-center overflow-hidden bg-gradient-to-b from-secondary/20 via-background to-secondary/40">
-                <MemoizedAvatarScene />
-                {/* Lipsync connector — connects the <audio> element to wawa-lipsync */}
-                <LipsyncConnector leiaAudioRef={leiaAudioRef} />
+                <AvatarScene />
             </div>
 
             {/* Audio controls */}
@@ -55,7 +53,7 @@ export function AvatarPanel() {
                             {isConnected ? "Conectado" : "Desconectado"}
                         </span>
                     </div>
-                    <MicVolumeMeter userAudioStream={userAudioStream} isConnected={isConnected} />
+                    <MicVolumeMeter userAudioStream={userMediaStream} isConnected={isConnected} />
                 </div>
 
                 {/* Waveform */}
@@ -105,46 +103,8 @@ export function AvatarPanel() {
 }
 
 /**
- * Connects the <audio> element to wawa-lipsync using lipsyncManager.connectAudio(),
- * exactly like the reference demo. This is the correct approach — wawa-lipsync
- * handles all the FFT analysis internally when given an HTMLAudioElement.
- */
-function LipsyncConnector({ leiaAudioRef }: { leiaAudioRef: React.RefObject<HTMLAudioElement | null> }) {
-    const connectedRef = useRef(false)
-
-    useEffect(() => {
-        const el = leiaAudioRef.current
-        if (!el) return
-
-        // Connect when audio starts playing
-        const handlePlay = () => {
-            if (!connectedRef.current) {
-                console.log('[Lipsync] Connecting audio element to lipsync manager')
-                lipsyncManager.connectAudio(el)
-                connectedRef.current = true
-            }
-        }
-
-        // If already playing, connect immediately
-        if (!el.paused && el.srcObject) {
-            handlePlay()
-        }
-
-        el.addEventListener('play', handlePlay)
-
-        return () => {
-            el.removeEventListener('play', handlePlay)
-            // Don't disconnect on cleanup — the lipsync should persist
-            // as long as the audio element exists
-        }
-    }, [leiaAudioRef])
-
-    return null // No DOM output
-}
-
-/**
- * Separated mic volume meter so its frequent state updates
- * don't re-render the parent AvatarPanel
+ * Mic volume meter — has its own rapid state updates (rAF loop)
+ * but because it's separate, those updates don't propagate up.
  */
 function MicVolumeMeter({ userAudioStream, isConnected }: { userAudioStream: MediaStream | null, isConnected: boolean }) {
     const [inputVolume, setInputVolume] = useState(0)
@@ -186,7 +146,7 @@ function MicVolumeMeter({ userAudioStream, isConnected }: { userAudioStream: Med
             return () => {
                 cancelAnimationFrame(animFrameRef.current)
                 source.disconnect()
-                ctx.close().catch(() => {})
+                ctx.close().catch(() => { })
                 audioCtxRef.current = null
                 analyserRef.current = null
             }
