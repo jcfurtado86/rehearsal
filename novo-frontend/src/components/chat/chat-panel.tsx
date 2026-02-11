@@ -2,11 +2,13 @@ import { ChatMessage } from "./chat-message"
 import { ChatInput } from "./chat-input"
 import { TypingIndicator } from "./typing-indicator"
 import { useChat } from "@/contexts/chat-context"
-import { MessageSquare, Sparkles } from "lucide-react"
+import { useAudio } from "@/contexts/audio-context"
+import { MessageSquare, Sparkles, Wifi, WifiOff } from "lucide-react"
 import { motion } from "framer-motion"
 
 export function ChatPanel() {
-    const { messages, isTyping, scrollRef, sendMessage } = useChat()
+    const { messages, isTyping, scrollRef, sendMessage, sessionId } = useChat()
+    const { isConnected, audioMode } = useAudio()
 
     return (
         <div className="flex flex-col h-full min-w-0 bg-background">
@@ -21,11 +23,23 @@ export function ChatPanel() {
                             Conversa
                         </h3>
                         <p className="text-[10px] font-sans text-muted-foreground">
-                            {"Paulo Souza"} &middot; {"Sessao de treino"}
+                            Sessão {sessionId ? `#${sessionId.slice(0, 8)}` : ""} &middot; {audioMode === "audio" ? "Modo áudio" : "Modo texto"}
                         </p>
                     </div>
                 </div>
                 <div className="flex items-center gap-2">
+                    {/* Connection status */}
+                    <div className="flex items-center gap-1.5 px-2 py-1 rounded-full bg-secondary/50 border border-border/30">
+                        {isConnected ? (
+                            <Wifi className="w-2.5 h-2.5 text-emerald-500" />
+                        ) : (
+                            <WifiOff className="w-2.5 h-2.5 text-muted-foreground/50" />
+                        )}
+                        <span className="text-[9px] font-sans text-muted-foreground">
+                            {isConnected ? "Online" : "Offline"}
+                        </span>
+                    </div>
+                    {/* Message count */}
                     <motion.div
                         key={messages.length}
                         initial={{ scale: 0.9 }}
@@ -57,7 +71,7 @@ export function ChatPanel() {
                         >
                             <div className="w-1 h-1 rounded-full bg-primary" />
                             <span className="text-[10px] font-sans text-muted-foreground">
-                                Sessao iniciada
+                                Sessão iniciada
                             </span>
                             <div className="w-1 h-1 rounded-full bg-primary" />
                         </motion.div>

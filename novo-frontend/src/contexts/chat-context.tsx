@@ -1,4 +1,4 @@
-import React, {
+import {
     createContext,
     useContext,
     useState,
@@ -7,21 +7,17 @@ import React, {
     useEffect,
     type ReactNode,
 } from 'react'
+import { getOrCreateSession, sendChatMessage, type ChatMessage } from '@/server/chat.functions'
 
-// ─── Types ───────────────────────────────────────────────────────────
-export type Message = {
-    id: string
-    role: 'assistant' | 'user'
-    content: string
-    timestamp: Date
-}
+// Re-export ChatMessage type for components
+export type { ChatMessage as Message } from '@/server/chat.functions'
 
 interface ChatContextValue {
     /** All messages in the conversation */
-    messages: Message[]
+    messages: ChatMessage[]
     /** Whether a message is being sent */
     isSending: boolean
-    /** Whether the assistant is currently typing */
+    /** Whether the assistant is currently typing (streaming) */
     isTyping: boolean
     /** Ref to the scroll container for auto-scroll */
     scrollRef: React.RefObject<HTMLDivElement | null>
@@ -29,6 +25,8 @@ interface ChatContextValue {
     sessionId: string | null
     /** Failed message for retry */
     failedMessage: string | null
+    /** Whether the session is loaded */
+    isLoaded: boolean
 
     // ─── Actions ───────────────────────────────────────────────────────
     /** Send a new user message */
@@ -39,8 +37,6 @@ interface ChatContextValue {
     scrollToBottom: () => void
     /** Retry failed message */
     retryFailedMessage: () => void
-    /** Load messages for a session */
-    loadSession: (sessionId: string) => Promise<void>
 }
 
 const ChatContext = createContext<ChatContextValue | null>(null)
@@ -52,9 +48,10 @@ export function ChatProvider({
     children: ReactNode
     initialSessionId?: string
 }) {
-    const [messages, setMessages] = useState<Message[]>([])
+    const [messages, setMessages] = useState<ChatMessage[]>([])
     const [isSending, setIsSending] = useState(false)
     const [isTyping, setIsTyping] = useState(false)
+    const [isLoaded, setIsLoaded] = useState(false)
     const [sessionId, setSessionId] = useState<string | null>(
         initialSessionId || null
     )
@@ -62,56 +59,30 @@ export function ChatProvider({
     const scrollRef = useRef<HTMLDivElement | null>(null)
 
     /**
-     * Load session data from backend
-     */
-    const loadSession = useCallback(async (sid: string) => {
-        try {
-            const response = await fetch(
-                `${import.meta.env.VITE_APP_BACKEND}/api/v1/interactions/${sid}`,
-                {
-                    method: 'GET',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                }
-            )
-
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`)
-            }
-
-            const data = await response.json()
-            setSessionId(sid)
-
-            // Load messages if they exist
-            if (data.messages && Array.isArray(data.messages)) {
-                const loadedMessages: Message[] = data.messages.map(
-                    (msg: any, index: number) => ({
-                        id: msg.id || `msg-${index}`,
-                        role: msg.isLeia ? 'assistant' : 'user',
-                        content: msg.message || msg.content || '',
-                        timestamp: msg.timestamp ? new Date(msg.timestamp) : new Date(),
-                    })
-                )
-                setMessages(loadedMessages)
-            }
-        } catch (error) {
-            console.error('Failed to load session:', error)
-            throw error
-        }
-    }, [])
-
-    /**
-     * Auto-load session on mount if initialSessionId is provided
+     * Load or create session via server function
      */
     useEffect(() => {
-        if (initialSessionId) {
-            loadSession(initialSessionId)
+        if (!initialSessionId) return
+
+        const loadSession = async () => {
+            try {
+                const result = await getOrCreateSession({
+                    data: { sessionId: initialSessionId },
+                })
+                setSessionId(result.sessionId)
+                setMessages(result.messages)
+                setIsLoaded(true)
+            } catch (error) {
+                console.error('Failed to load session:', error)
+                setIsLoaded(true) // Still mark as loaded to show UI
+            }
         }
-    }, [initialSessionId, loadSession])
+
+        loadSession()
+    }, [initialSessionId])
 
     /**
-     * Send message to backend
+     * Send message via server function with streaming
      */
     const sendMessage = useCallback(
         async (content: string) => {
@@ -126,65 +97,97 @@ export function ChatProvider({
             setFailedMessage(null)
 
             // Add user message optimistically
-            const userMessage: Message = {
+            const userMessage: ChatMessage = {
                 id: `user-${Date.now()}`,
                 role: 'user',
                 content: content.trim(),
-                timestamp: new Date(),
+                createdAt: new Date().toISOString(),
             }
 
             setMessages((prev) => [...prev, userMessage])
+            setIsTyping(true)
 
             try {
-                // Send message to backend
-                const response = await fetch(
-                    `${import.meta.env.VITE_APP_BACKEND}/api/v1/interactions/${sessionId}/messages`,
-                    {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
+                // Build conversation history (exclude the just-added user message)
+                const history = messages.map((m) => ({
+                    role: m.role,
+                    content: m.content,
+                }))
+
+                // Call server function — returns Response with streaming body
+                const response = await sendChatMessage({
+                    data: {
+                        sessionId,
+                        message: content.trim(),
+                        history,
+                    },
+                })
+
+                // Handle streaming response
+                if (response instanceof Response && response.body) {
+                    const reader = response.body.getReader()
+                    const decoder = new TextDecoder()
+
+                    const assistantId = `asst-${Date.now()}`
+                    let fullContent = ''
+
+                    // Add empty assistant message placeholder
+                    setMessages((prev) => [
+                        ...prev,
+                        {
+                            id: assistantId,
+                            role: 'assistant',
+                            content: '',
+                            createdAt: new Date().toISOString(),
                         },
-                        body: JSON.stringify({
-                            message: content.trim(),
-                        }),
+                    ])
+
+                    while (true) {
+                        const { done, value } = await reader.read()
+                        if (done) break
+
+                        const chunk = decoder.decode(value, { stream: true })
+                        fullContent += chunk
+
+                        // Update the assistant message content
+                        setMessages((prev) =>
+                            prev.map((m) =>
+                                m.id === assistantId
+                                    ? { ...m, content: fullContent }
+                                    : m,
+                            ),
+                        )
                     }
-                )
+                } else {
+                    // Non-streaming fallback: response is the text itself
+                    const text =
+                        typeof response === 'string'
+                            ? response
+                            : JSON.stringify(response)
 
-                if (!response.ok) {
-                    throw new Error(`HTTP error! status: ${response.status}`)
-                }
-
-                const data = await response.json()
-
-                // Show typing indicator
-                setIsTyping(true)
-
-                // Simulate thinking delay (can be removed if backend is fast)
-                await new Promise((resolve) => setTimeout(resolve, 500))
-
-                setIsTyping(false)
-
-                // Add assistant response
-                if (data.response) {
-                    const assistantMessage: Message = {
-                        id: data.id || `assistant-${Date.now()}`,
-                        role: 'assistant',
-                        content: data.response,
-                        timestamp: data.timestamp ? new Date(data.timestamp) : new Date(),
-                    }
-                    setMessages((prev) => [...prev, assistantMessage])
+                    setMessages((prev) => [
+                        ...prev,
+                        {
+                            id: `asst-${Date.now()}`,
+                            role: 'assistant',
+                            content: text,
+                            createdAt: new Date().toISOString(),
+                        },
+                    ])
                 }
             } catch (error) {
                 console.error('Failed to send message:', error)
                 setFailedMessage(content)
-                setIsTyping(false)
                 // Remove the optimistic user message on failure
-                setMessages((prev) => prev.filter((msg) => msg.id !== userMessage.id))
+                setMessages((prev) =>
+                    prev.filter((msg) => msg.id !== userMessage.id),
+                )
             } finally {
                 setIsSending(false)
+                setIsTyping(false)
             }
         },
-        [sessionId, isSending]
+        [sessionId, isSending, messages],
     )
 
     /**
@@ -232,11 +235,11 @@ export function ChatProvider({
         scrollRef,
         sessionId,
         failedMessage,
+        isLoaded,
         sendMessage,
         clearMessages,
         scrollToBottom,
         retryFailedMessage,
-        loadSession,
     }
 
     return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>

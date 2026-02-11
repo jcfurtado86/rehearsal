@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from "react";
+import { getRealtimeToken, saveTranscription as saveTranscriptionFn } from "@/server/chat.functions";
 
 interface RealtimeEvent {
   type: string;
@@ -55,23 +56,9 @@ export const useRealtimeAudio = ({
   const saveTranscription = useCallback(
     async (transcript: string, isLeia: boolean) => {
       try {
-        const response = await fetch(
-          `${import.meta.env.VITE_APP_BACKEND}/api/v1/realtime/transcriptions/${sessionId}`,
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              transcript,
-              isLeia,
-            }),
-          }
-        );
-
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
+        await saveTranscriptionFn({
+          data: { sessionId, transcript, isLeia },
+        });
       } catch (error) {
         console.error("Failed to save transcription:", error);
         onError?.(
@@ -387,25 +374,11 @@ export const useRealtimeAudio = ({
     try {
       console.log("Connecting to Realtime API (GA)...");
 
-      // Step 1: Get ephemeral client secret from backend
-      console.log("Getting ephemeral client secret from backend...");
-      const tokenResponse = await fetch(
-        `${import.meta.env.VITE_APP_BACKEND}/api/v1/realtime/session`,
-        {
-          method: 'POST',
-          headers: {
-            "Content-Type": "application/json",
-            "X-Session-Id": sessionId,
-          },
-          body: JSON.stringify({}),
-        }
-      );
-
-      if (!tokenResponse.ok) {
-        throw new Error(`HTTP error! status: ${tokenResponse.status}`);
-      }
-
-      const { clientSecret, sessionConfig } = await tokenResponse.json();
+      // Step 1: Get ephemeral client secret via server function
+      console.log("Getting ephemeral client secret via server function...");
+      const { clientSecret, sessionConfig } = await getRealtimeToken({
+        data: { sessionId },
+      });
       console.log("Got ephemeral client secret");
 
       // Store session config to apply after session.created event

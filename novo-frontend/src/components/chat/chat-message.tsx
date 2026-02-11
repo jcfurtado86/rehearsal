@@ -100,7 +100,7 @@ export function ChatMessage({ message }: { message: Message }) {
                     )}
                 >
                     <span className="text-[10px] text-muted-foreground/50 font-sans">
-                        {formatTime(message.timestamp)}
+                        {formatTime(new Date(message.createdAt))}
                     </span>
                     {!isUser && <MessageActions />}
                 </div>

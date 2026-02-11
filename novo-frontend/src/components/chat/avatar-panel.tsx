@@ -5,13 +5,17 @@ import { AvatarScene } from "@/components/avatar/AvatarScene"
 import { useAudio } from "@/contexts/audio-context"
 import { useAvatar } from "@/contexts/avatar-context"
 import { motion, AnimatePresence } from "framer-motion"
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { lipsyncManager } from "@/lib/lipsync"
 
 export function AvatarPanel() {
-    const { isMuted, isConnected, toggleMute, leiaAudioStream } = useAudio()
+    const { isMuted, isConnected, toggleMute, leiaAudioStream, userAudioStream } = useAudio()
     const { scenarioTitle } = useAvatar()
     const lastStreamRef = useRef<MediaStream | null>(null)
+    const [inputVolume, setInputVolume] = useState(0)
+    const analyserRef = useRef<AnalyserNode | null>(null)
+    const audioCtxRef = useRef<AudioContext | null>(null)
+    const animFrameRef = useRef<number>(0)
 
     /**
      * Connect LEIA audio stream to lipsync manager
@@ -36,8 +40,48 @@ export function AvatarPanel() {
         }
     }, [leiaAudioStream])
 
-    // Simulated input volume (can be wired to real analyser later)
-    const inputVolume = isConnected ? 0.4 : 0
+    /**
+     * Real-time mic volume meter
+     */
+    useEffect(() => {
+        if (!userAudioStream || !isConnected) {
+            setInputVolume(0)
+            return
+        }
+
+        const ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)()
+        audioCtxRef.current = ctx
+        const analyser = ctx.createAnalyser()
+        analyser.fftSize = 256
+        analyser.smoothingTimeConstant = 0.4
+        analyserRef.current = analyser
+
+        const source = ctx.createMediaStreamSource(userAudioStream)
+        source.connect(analyser)
+
+        const dataArray = new Uint8Array(analyser.frequencyBinCount)
+
+        const measure = () => {
+            analyser.getByteFrequencyData(dataArray)
+            let sum = 0
+            for (let i = 0; i < dataArray.length; i++) {
+                sum += dataArray[i]
+            }
+            const avg = sum / dataArray.length / 255 // normalise 0..1
+            setInputVolume(avg)
+            animFrameRef.current = requestAnimationFrame(measure)
+        }
+
+        measure()
+
+        return () => {
+            cancelAnimationFrame(animFrameRef.current)
+            source.disconnect()
+            ctx.close().catch(() => { })
+            audioCtxRef.current = null
+            analyserRef.current = null
+        }
+    }, [userAudioStream, isConnected])
 
     return (
         <div className="flex flex-col h-full bg-secondary/30">
@@ -86,9 +130,8 @@ export function AvatarPanel() {
                         <Volume2 className="w-3 h-3 text-muted-foreground/60" />
                         <div className="w-16 h-1 rounded-full bg-border overflow-hidden">
                             <motion.div
-                                initial={{ width: 0 }}
-                                animate={{ width: `${inputVolume * 100}%` }}
-                                transition={{ delay: 0.6, duration: 0.5, ease: "easeOut" }}
+                                animate={{ width: `${Math.min(inputVolume * 300, 100)}%` }}
+                                transition={{ duration: 0.05 }}
                                 className="h-full rounded-full bg-primary/50"
                             />
                         </div>
@@ -108,8 +151,8 @@ export function AvatarPanel() {
                             aria-label={isMuted ? "Ativar microfone" : "Desativar microfone"}
                             aria-pressed={!isMuted}
                             className={`w-full h-10 rounded-xl font-sans text-xs font-semibold gap-2 transition-colors ${isMuted
-                                    ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                                    : "bg-primary text-primary-foreground hover:bg-primary/90"
+                                ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                : "bg-primary text-primary-foreground hover:bg-primary/90"
                                 }`}
                         >
                             <AnimatePresence mode="wait">

@@ -2,10 +2,33 @@
  * Wawa Lipsync Manager with MediaStream Support
  * Uses composition pattern to wrap wawa-lipsync and add MediaStream support for WebRTC audio
  */
-import { Lipsync, VISEMES } from "wawa-lipsync";
+// Dynamic import to avoid SSR crash (wawa-lipsync accesses `window` at module level)
+let Lipsync: any = null;
 
-// Re-export VISEMES for convenience
-export { VISEMES };
+if (typeof window !== 'undefined') {
+    import('wawa-lipsync').then((mod) => {
+        Lipsync = mod.Lipsync;
+    });
+}
+
+// Local VISEMES definition (matches wawa-lipsync) so we can export without triggering browser module
+export const VISEMES = {
+    sil: 'sil',
+    PP: 'PP',
+    FF: 'FF',
+    TH: 'TH',
+    DD: 'DD',
+    kk: 'kk',
+    CH: 'CH',
+    SS: 'SS',
+    nn: 'nn',
+    RR: 'RR',
+    aa: 'aa',
+    E: 'E',
+    I: 'I',
+    O: 'O',
+    U: 'U',
+} as const;
 
 // Type for VISEMES values
 export type VisemeType = typeof VISEMES[keyof typeof VISEMES];
@@ -16,7 +39,7 @@ export type VisemeType = typeof VISEMES[keyof typeof VISEMES];
  */
 class LipsyncMediaStreamManager {
     // Underlying wawa-lipsync instance (for HTMLMediaElement sources)
-    private lipsync: Lipsync;
+    private lipsync: any;
 
     // MediaStream-specific audio nodes
     private audioContext: AudioContext | null = null;
@@ -45,7 +68,19 @@ class LipsyncMediaStreamManager {
     ];
 
     constructor() {
-        this.lipsync = new Lipsync({ fftSize: 2048, historySize: 10 });
+        // Lipsync is loaded dynamically, may not be available on first tick
+        if (typeof window !== 'undefined' && Lipsync) {
+            this.lipsync = new Lipsync({ fftSize: 2048, historySize: 10 });
+        } else {
+            this.lipsync = null as any;
+            // Retry when dynamic import resolves
+            if (typeof window !== 'undefined') {
+                import('wawa-lipsync').then((mod) => {
+                    Lipsync = mod.Lipsync;
+                    this.lipsync = new Lipsync({ fftSize: 2048, historySize: 10 });
+                });
+            }
+        }
     }
 
     /**
