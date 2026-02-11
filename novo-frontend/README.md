@@ -8,6 +8,22 @@ To run this application:
 pnpm install
 pnpm dev
 ```
+```bash
+pnpm dev
+```
+
+## Debug Mode for Audio
+
+To test the audio/lipsync features without hitting the OpenAI Realtime API (saving costs and latency), you can enable the mock audio mode.
+
+1. Add `VITE_DEBUG_AUDIO_MODE=true` to your `.env` file.
+2. Restart the development server.
+
+In this mode:
+- The app will not connect to the OpenAI Realtime API.
+- Instead, it uses a local VAD (Voice Activity Detection) to detect speech from your microphone.
+- When silence is detected after speech, it plays a pre-recorded audio file (`/mock-audio.mp3`) as a mock response.
+- The lipsync animation will drive the avatar using this local audio.
 
 # Building For Production
 

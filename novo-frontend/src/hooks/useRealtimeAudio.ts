@@ -3,6 +3,7 @@ import { getRealtimeToken, saveTranscription as saveTranscriptionFn } from "@/se
 import { useAudioStore } from "@/stores/audio-store";
 import { useChatStore } from "@/stores/chat-store";
 import { connectAudioToLipsync, disconnectLipsyncInput, initLipsync } from "@/lib/lipsync";
+import { useMockAudio } from "./use-mock-audio";
 
 /**
  * useRealtimeAudio — manages the WebRTC connection to OpenAI Realtime API.
@@ -399,6 +400,9 @@ export function useRealtimeAudio(sessionId: string, enabled: boolean) {
 
     // ── Lifecycle: connect/disconnect based on enabled ──
     useEffect(() => {
+        // If debug mode is ON, skips real connection
+        if (import.meta.env.VITE_DEBUG_AUDIO_MODE === 'true') return;
+
         if (enabled) {
             connect();
         } else {
@@ -406,4 +410,8 @@ export function useRealtimeAudio(sessionId: string, enabled: boolean) {
         }
         return () => { disconnect(); };
     }, [enabled]);
+
+    // ── Debug Mode Hook ──
+    // always called, but internally checks if enabled && debug mode is on
+    useMockAudio(sessionId, enabled && import.meta.env.VITE_DEBUG_AUDIO_MODE === 'true');
 }
