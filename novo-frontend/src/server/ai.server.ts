@@ -2,11 +2,11 @@
  * Server-only OpenAI configuration.
  * This file should ONLY be imported inside server function handlers.
  */
-import { createOpenAI } from '@ai-sdk/openai'
+import { createOpenAI } from "@ai-sdk/openai";
 
 export const openai = createOpenAI({
-    apiKey: process.env.OPENAI_API_KEY,
-})
+	apiKey: process.env.OPENAI_API_KEY,
+});
 
 /**
  * Default LEIA system prompt (Portuguese).
@@ -19,9 +19,9 @@ Diretrizes:
 - Seja amigável, clara e didática
 - Use exemplos práticos quando possível
 - Mantenha respostas concisas mas completas
-- Adapte a linguagem ao nível do estudante`
+- Adapte a linguagem ao nível do estudante`;
 
 /**
  * Model to use for text chat completions.
  */
-export const CHAT_MODEL = 'gpt-4o-mini'
+export const CHAT_MODEL = "gpt-4o-mini";
