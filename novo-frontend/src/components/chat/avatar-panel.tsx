@@ -36,11 +36,11 @@ export const AvatarPanel = memo(function AvatarPanel() {
 				>
 					{/* Glass container */}
 					<motion.div
-						className="relative flex items-center gap-3 px-2 py-2 rounded-[28px] bg-white/10 dark:bg-black/20 backdrop-blur-2xl border border-white/20 dark:border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.12),inset_0_1px_0_rgba(255,255,255,0.1)]"
+						className="relative flex items-center gap-3 px-2 py-2 rounded-[28px] bg-stone-50/75 dark:bg-black/20 backdrop-blur-2xl border border-stone-200/60 dark:border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.12),inset_0_1px_0_rgba(255,250,240,0.45)]"
 						animate={{
 							boxShadow: isActive
-								? "0 8px 40px rgba(var(--primary-rgb, 59, 130, 246), 0.15), inset 0 1px 0 rgba(255,255,255,0.15)"
-								: "0 8px 32px rgba(0,0,0,0.12), inset 0 1px 0 rgba(255,255,255,0.1)",
+								? "0 8px 40px rgba(var(--primary-rgb, 59, 130, 246), 0.15), inset 0 1px 0 rgba(255,250,240,0.55)"
+								: "0 8px 32px rgba(0,0,0,0.12), inset 0 1px 0 rgba(255,250,240,0.45)",
 						}}
 						transition={{ duration: 0.4 }}
 					>

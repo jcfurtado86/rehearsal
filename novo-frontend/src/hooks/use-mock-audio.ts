@@ -40,10 +40,21 @@ export function useMockAudio(sessionId: string, enabled: boolean) {
 
 	// Audio element ref for LEIA's voice
 	const leiaAudioRef = useRef<HTMLAudioElement | null>(null);
+	const outputVolumeRef = useRef<number>(useAudioStore.getState().outputVolume);
 
 	// Store refs for stable access
 	const store = useAudioStore;
 	const chatStore = useChatStore;
+
+	const clampVolume = (value: number) => Math.max(0, Math.min(1, value));
+
+	const applyOutputVolume = useCallback((value: number) => {
+		const next = clampVolume(value);
+		outputVolumeRef.current = next;
+		if (leiaAudioRef.current) {
+			leiaAudioRef.current.volume = next;
+		}
+	}, []);
 
 	// ── Get a random mock response ──
 	const getRandomResponse = useCallback(() => {
@@ -120,6 +131,7 @@ export function useMockAudio(sessionId: string, enabled: boolean) {
 				const audioSrc = getRandomAudio();
 				console.log("[Mock] Playing audio:", audioSrc);
 				audio.src = audioSrc;
+				applyOutputVolume(store.getState().outputVolume);
 
 				// Connect to lipsync manager
 				const mgr = getLipsyncManager();
@@ -314,6 +326,7 @@ export function useMockAudio(sessionId: string, enabled: boolean) {
 				if (audio) {
 					const audioSrc = getRandomAudio();
 					audio.src = audioSrc;
+					applyOutputVolume(store.getState().outputVolume);
 
 					const mgr = getLipsyncManager();
 					if (mgr) {
@@ -357,6 +370,7 @@ export function useMockAudio(sessionId: string, enabled: boolean) {
 		audio.preload = "auto";
 		document.body.appendChild(audio);
 		leiaAudioRef.current = audio;
+		applyOutputVolume(store.getState().outputVolume);
 		console.log("[Mock] Created audio element");
 
 		// Audio event handlers
@@ -391,5 +405,16 @@ export function useMockAudio(sessionId: string, enabled: boolean) {
 			audio.removeEventListener("error", onError);
 			cleanup();
 		};
-	}, [enabled, sessionId, startVAD, cleanup]);
+	}, [enabled, sessionId, startVAD, cleanup, applyOutputVolume]);
+
+	useEffect(() => {
+		const unsubscribe = store.subscribe((state) => {
+			if (state.outputVolume !== outputVolumeRef.current) {
+				applyOutputVolume(state.outputVolume);
+			}
+		});
+		return () => {
+			unsubscribe();
+		};
+	}, [applyOutputVolume, store]);
 }

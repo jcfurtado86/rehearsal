@@ -8,6 +8,7 @@ interface AudioStore {
 	isMuted: boolean;
 	isLeiaSpeaking: boolean;
 	isLeiaGenerating: boolean;
+	outputVolume: number;
 	leiaAudioStream: MediaStream | null;
 	userMediaStream: MediaStream | null;
 
@@ -20,6 +21,7 @@ interface AudioStore {
 	setMuted: (v: boolean) => void;
 	setLeiaSpeaking: (v: boolean) => void;
 	setLeiaGenerating: (v: boolean) => void;
+	setOutputVolume: (v: number) => void;
 	setLeiaAudioStream: (stream: MediaStream | null) => void;
 	setUserMediaStream: (stream: MediaStream | null) => void;
 	setToggleMute: (fn: () => void) => void;
@@ -35,6 +37,7 @@ const initialState = {
 	isMuted: false,
 	isLeiaSpeaking: false,
 	isLeiaGenerating: false,
+	outputVolume: 1,
 	leiaAudioStream: null as MediaStream | null,
 	userMediaStream: null as MediaStream | null,
 	toggleMute: noop,
@@ -48,6 +51,7 @@ export const useAudioStore = create<AudioStore>((set) => ({
 	setMuted: (v) => set({ isMuted: v }),
 	setLeiaSpeaking: (v) => set({ isLeiaSpeaking: v }),
 	setLeiaGenerating: (v) => set({ isLeiaGenerating: v }),
+	setOutputVolume: (v) => set({ outputVolume: Math.max(0, Math.min(1, v)) }),
 	setLeiaAudioStream: (stream) => set({ leiaAudioStream: stream }),
 	setUserMediaStream: (stream) => set({ userMediaStream: stream }),
 	setToggleMute: (fn) => set({ toggleMute: fn }),

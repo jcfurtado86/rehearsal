@@ -45,6 +45,17 @@ export function useRealtimeAudio(sessionId: string, enabled: boolean) {
 
 	// ── Ref for the <audio> element ──
 	const leiaAudioRef = useRef<HTMLAudioElement | null>(null);
+	const outputVolumeRef = useRef<number>(useAudioStore.getState().outputVolume);
+
+	const clampVolume = (value: number) => Math.max(0, Math.min(1, value));
+
+	const applyOutputVolume = (value: number) => {
+		const next = clampVolume(value);
+		outputVolumeRef.current = next;
+		if (leiaAudioRef.current) {
+			leiaAudioRef.current.volume = next;
+		}
+	};
 
 	// Keep sessionId ref in sync
 	useEffect(() => {
@@ -280,6 +291,7 @@ export function useRealtimeAudio(sessionId: string, enabled: boolean) {
 				if (leiaAudioRef.current) {
 					const audioEl = leiaAudioRef.current;
 					audioEl.srcObject = remoteStream;
+					applyOutputVolume(store.getState().outputVolume);
 
 					console.log(
 						"[Audio] Attached remote stream to hidden audio element",
@@ -459,6 +471,7 @@ export function useRealtimeAudio(sessionId: string, enabled: boolean) {
 		audio.style.display = "none";
 		document.body.appendChild(audio);
 		leiaAudioRef.current = audio;
+		applyOutputVolume(store.getState().outputVolume);
 
 		const onPlaying = () => console.log("[Audio] Hidden audio event: playing");
 		const onLoadedMetadata = () =>
@@ -487,6 +500,18 @@ export function useRealtimeAudio(sessionId: string, enabled: boolean) {
 			audio.srcObject = null;
 			audio.remove();
 			leiaAudioRef.current = null;
+		};
+	}, []);
+
+	useEffect(() => {
+		const unsubscribe = store.subscribe((state) => {
+			if (state.outputVolume !== outputVolumeRef.current) {
+				applyOutputVolume(state.outputVolume);
+			}
+		});
+
+		return () => {
+			unsubscribe();
 		};
 	}, []);
 
