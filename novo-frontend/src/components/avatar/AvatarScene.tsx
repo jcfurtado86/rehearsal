@@ -1,7 +1,7 @@
-import { Suspense, memo } from "react";
 import { Canvas } from "@react-three/fiber";
-import { Experience } from "./Experience";
+import { memo, Suspense } from "react";
 import { AvatarErrorBoundary } from "./AvatarErrorBoundary";
+import { Experience } from "./Experience";
 
 export const AvatarScene = memo(function AvatarScene() {
 	return (

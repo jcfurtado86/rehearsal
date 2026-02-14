@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useAnimations, useFBX, useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useGLTF, useAnimations, useFBX } from "@react-three/drei";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { getLipsyncManager, VISEMES, type VisemeValue } from "@/lib/lipsync";
-import { useAvatarStore } from "@/stores/avatar-store";
 import { useAudioStore } from "@/stores/audio-store";
+import { useAvatarStore } from "@/stores/avatar-store";
 
 interface AvatarProps {
 	position?: [number, number, number];

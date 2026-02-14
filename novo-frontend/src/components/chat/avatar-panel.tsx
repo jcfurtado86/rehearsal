@@ -1,9 +1,10 @@
+import { AnimatePresence, motion } from "framer-motion";
 import { Mic, MicOff } from "lucide-react";
-import { LiveWaveform } from "@/components/ui/live-waveform";
-import { AvatarScene } from "@/components/avatar/AvatarScene";
-import { useAudioStore } from "@/stores/audio-store";
-import { motion, AnimatePresence } from "framer-motion";
 import { memo } from "react";
+import { AvatarScene } from "@/components/avatar/AvatarScene";
+import { LiveWaveform } from "@/components/ui/live-waveform";
+import { useAudioStore } from "@/stores/audio-store";
+import { useChatStore } from "@/stores/chat-store";
 
 export const AvatarPanel = memo(function AvatarPanel() {
 	const isMuted = useAudioStore((s) => s.isMuted);
@@ -11,6 +12,7 @@ export const AvatarPanel = memo(function AvatarPanel() {
 	const toggleMute = useAudioStore((s) => s.toggleMute);
 	const userMediaStream = useAudioStore((s) => s.userMediaStream);
 	const isLeiaGenerating = useAudioStore((s) => s.isLeiaGenerating);
+	const isInteractionLocked = useChatStore((s) => s.isInteractionLocked);
 
 	const isActive = !isMuted && isConnected;
 
@@ -107,9 +109,12 @@ export const AvatarPanel = memo(function AvatarPanel() {
 
 							{/* Main button */}
 							<motion.button
-								onClick={toggleMute}
+								onClick={() => {
+									if (!isInteractionLocked) toggleMute();
+								}}
 								whileHover={{ scale: 1.08 }}
 								whileTap={{ scale: 0.92 }}
+								disabled={isInteractionLocked}
 								aria-label={
 									isMuted ? "Ativar microfone" : "Desativar microfone"
 								}

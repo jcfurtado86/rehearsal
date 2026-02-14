@@ -1,8 +1,8 @@
-import { Bot, User, Copy, ThumbsUp, ThumbsDown } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
-import type { ChatMessage as Message } from "@/stores/chat-store";
+import { Bot, Copy, ThumbsDown, ThumbsUp, User } from "lucide-react";
 import { memo } from "react";
+import { cn } from "@/lib/utils";
+import type { ChatMessage as Message } from "@/stores/chat-store";
 
 const MessageActions = memo(function MessageActions() {
 	return (

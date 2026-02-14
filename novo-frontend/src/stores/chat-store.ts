@@ -13,12 +13,22 @@ interface ChatStore {
 	isTyping: boolean;
 	sessionId: string | null;
 	failedMessage: string | null;
-	isLoaded: boolean;
+	isInteractionLocked: boolean;
+	isSessionLoading: boolean;
+	isSessionReady: boolean;
+	sessionLoadError: string | null;
 
 	// ── Actions (stable by default in Zustand) ──
 	loadSession: (sessionId: string) => Promise<void>;
 	sendMessage: (content: string) => Promise<void>;
-	addRealtimeMessage: (message: ChatMessage) => void;
+	addRealtimeMessage: (
+		message: ChatMessage,
+		source?: "live" | "hydration",
+	) => void;
+	beginSessionHydration: (sessionId: string) => void;
+	completeSessionHydration: (messages: ChatMessage[]) => void;
+	failSessionHydration: (error: string) => void;
+	setInteractionLocked: (locked: boolean) => void;
 	retryFailedMessage: () => void;
 	clearMessages: () => void;
 	reset: () => void;
@@ -30,23 +40,56 @@ const initialState = {
 	isTyping: false,
 	sessionId: null as string | null,
 	failedMessage: null as string | null,
-	isLoaded: false,
+	isInteractionLocked: true,
+	isSessionLoading: false,
+	isSessionReady: false,
+	sessionLoadError: null as string | null,
 };
 
 export const useChatStore = create<ChatStore>((set, get) => ({
 	...initialState,
 
+	beginSessionHydration: (sessionId: string) => {
+		set({
+			sessionId,
+			isSessionLoading: true,
+			isSessionReady: false,
+			sessionLoadError: null,
+		});
+	},
+
+	completeSessionHydration: (messages: ChatMessage[]) => {
+		set({
+			messages,
+			isSessionLoading: false,
+			isSessionReady: true,
+			sessionLoadError: null,
+		});
+	},
+
+	failSessionHydration: (error: string) => {
+		set({
+			isSessionLoading: false,
+			isSessionReady: false,
+			sessionLoadError: error,
+		});
+	},
+
+	setInteractionLocked: (locked: boolean) => {
+		set({ isInteractionLocked: locked });
+	},
+
 	loadSession: async (sessionId: string) => {
+		get().beginSessionHydration(sessionId);
 		try {
 			const result = await getOrCreateSession({ data: { sessionId } });
-			set({
-				sessionId: result.sessionId,
-				messages: result.messages,
-				isLoaded: true,
-			});
+			set({ sessionId: result.sessionId });
+			get().completeSessionHydration(result.messages);
 		} catch (error) {
 			console.error("Failed to load session:", error);
-			set({ sessionId, isLoaded: true });
+			const message =
+				error instanceof Error ? error.message : "Falha ao carregar sessão";
+			get().failSessionHydration(message);
 		}
 	},
 
@@ -128,10 +171,11 @@ export const useChatStore = create<ChatStore>((set, get) => ({
 		}
 	},
 
-	addRealtimeMessage: (message: ChatMessage) => {
+	addRealtimeMessage: (message: ChatMessage, source = "live") => {
 		set((s) => {
 			if (s.messages.some((m) => m.id === message.id)) return s;
-			if (s.messages.length > 0) {
+			// Extra dedupe for hydration and realtime transcript collisions.
+			if (s.messages.length > 0 && source !== "live") {
 				const last = s.messages[s.messages.length - 1];
 				if (last.content === message.content && last.role === message.role)
 					return s;

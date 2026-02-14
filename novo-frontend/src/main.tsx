@@ -1,10 +1,10 @@
 /// <reference types="vite/client" />
+
+import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import ReactDOM from "react-dom/client";
-import { RouterProvider } from "@tanstack/react-router";
-import { getRouter } from "./router";
-
 import reportWebVitals from "./reportWebVitals.ts";
+import { getRouter } from "./router";
 
 // Create a new router instance
 const router = getRouter();

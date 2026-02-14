@@ -1,7 +1,7 @@
-import { drizzle } from "drizzle-orm/libsql";
-import { createClient } from "@libsql/client";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { createClient } from "@libsql/client";
+import { drizzle } from "drizzle-orm/libsql";
 import * as schema from "./schema";
 
 const DB_PATH = join(process.cwd(), "data", "leia.db");

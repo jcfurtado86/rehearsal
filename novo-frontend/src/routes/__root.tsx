@@ -1,16 +1,16 @@
 /// <reference types="vite/client" />
-import {
-	Outlet,
-	HeadContent,
-	Scripts,
-	createRootRoute,
-} from "@tanstack/react-router";
-import { QueryClient } from "@tanstack/react-query";
-import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
-import { TanStackDevtools } from "@tanstack/react-devtools";
 
-import * as TanStackQueryProvider from "../integrations/tanstack-query/root-provider.tsx";
+import { TanStackDevtools } from "@tanstack/react-devtools";
+import { QueryClient } from "@tanstack/react-query";
+import {
+	createRootRoute,
+	HeadContent,
+	Outlet,
+	Scripts,
+} from "@tanstack/react-router";
+import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import TanStackQueryDevtools from "../integrations/tanstack-query/devtools";
+import * as TanStackQueryProvider from "../integrations/tanstack-query/root-provider.tsx";
 
 // Import CSS as URL for SSR injection via <link> tag
 import appCss from "../styles.css?url";

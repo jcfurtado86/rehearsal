@@ -1,10 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { streamText } from "ai";
-import { db } from "./db";
-import { sessions, messages } from "./db/schema";
 import { eq } from "drizzle-orm";
-import { openai, DEFAULT_SYSTEM_PROMPT, CHAT_MODEL } from "./ai.server";
 import { isDebugAIModeServer } from "@/config/debug";
+import { CHAT_MODEL, DEFAULT_SYSTEM_PROMPT, openai } from "./ai.server";
+import { db } from "./db";
+import { messages, sessions } from "./db/schema";
 import { createMockChatResponse } from "./debug/mock-ai.server";
 
 // ─── Types (shared with client) ─────────────────────────────────────────

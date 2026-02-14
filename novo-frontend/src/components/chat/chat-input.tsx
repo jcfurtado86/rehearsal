@@ -1,8 +1,8 @@
-import type React from "react";
-import { useState, useRef, useEffect } from "react";
-import { Send, Paperclip } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { motion } from "framer-motion";
+import { Paperclip, Send } from "lucide-react";
+import type React from "react";
+import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 
 export function ChatInput({
 	onSend,

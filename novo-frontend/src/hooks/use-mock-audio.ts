@@ -1,7 +1,7 @@
-import { useRef, useEffect, useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
+import { getLipsyncManager, initLipsync } from "@/lib/lipsync";
 import { useAudioStore } from "@/stores/audio-store";
 import { useChatStore } from "@/stores/chat-store";
-import { getLipsyncManager, initLipsync } from "@/lib/lipsync";
 
 // Mock audio files - these are copied from wawa-lipsync examples
 const MOCK_AUDIO_SOURCES = [
@@ -173,6 +173,7 @@ export function useMockAudio(sessionId: string, enabled: boolean) {
 			const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
 			mediaStreamRef.current = stream;
 			store.getState().setUserMediaStream(stream);
+			store.getState().setMicReady(true);
 			console.log("[Mock] Microphone access granted");
 
 			const AudioCtx =
@@ -238,9 +239,17 @@ export function useMockAudio(sessionId: string, enabled: boolean) {
 			}, 100);
 
 			store.getState().setConnected(true);
+			store.getState().setApiConnecting(false);
+			store.getState().setApiReady(true);
 			console.log("[Mock] VAD Started successfully - speak into your mic!");
 		} catch (e) {
 			console.error("[Mock] VAD Init failed:", e);
+			store.getState().setApiConnecting(false);
+			store.getState().setApiReady(false);
+			store.getState().setMicReady(false);
+			store
+				.getState()
+				.setAudioInitError("Falha ao inicializar áudio no modo debug.");
 		}
 	}, []);
 
@@ -262,6 +271,10 @@ export function useMockAudio(sessionId: string, enabled: boolean) {
 		}
 
 		store.getState().setConnected(false);
+		store.getState().setApiConnecting(false);
+		store.getState().setApiReady(false);
+		store.getState().setMicReady(false);
+		store.getState().setAudioPlayerReady(false);
 		store.getState().setLeiaSpeaking(false);
 		store.getState().setLeiaGenerating(false);
 
@@ -296,17 +309,17 @@ export function useMockAudio(sessionId: string, enabled: boolean) {
 		const sendTextFn = (text: string) => {
 			console.log("[Mock] Text message received:", text);
 			if (isPlayingRef.current) return;
+			if (!text.trim()) return;
+			const audioState = store.getState();
+			const chatState = chatStore.getState();
+			const isBootReady =
+				audioState.isAudioPlayerReady &&
+				audioState.isMicReady &&
+				audioState.isApiReady &&
+				chatState.isSessionReady;
+			if (!isBootReady) return;
 
 			isPlayingRef.current = true;
-
-			// Add user message
-			const ts = new Date();
-			chatStore.getState().addRealtimeMessage({
-				role: "user",
-				content: text,
-				id: `user-text-${ts.getTime()}`,
-				createdAt: ts.toISOString(),
-			});
 
 			store.getState().setLeiaGenerating(true);
 
@@ -355,9 +368,14 @@ export function useMockAudio(sessionId: string, enabled: boolean) {
 		console.log("[Mock] useEffect triggered, enabled:", enabled);
 
 		if (!enabled) {
-			cleanup();
+			// No modo normal (não-debug), este hook continua montado com enabled=false.
+			// Não limpar readiness global aqui para não sobrescrever o fluxo realtime real.
 			return;
 		}
+		store.getState().setApiConnecting(true);
+		store.getState().setApiReady(false);
+		store.getState().setMicReady(false);
+		store.getState().setAudioInitError(null);
 
 		// Initialize lipsync
 		initLipsync().then(() => {
@@ -371,6 +389,7 @@ export function useMockAudio(sessionId: string, enabled: boolean) {
 		document.body.appendChild(audio);
 		leiaAudioRef.current = audio;
 		applyOutputVolume(store.getState().outputVolume);
+		store.getState().setAudioPlayerReady(true);
 		console.log("[Mock] Created audio element");
 
 		// Audio event handlers

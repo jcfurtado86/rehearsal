@@ -1,5 +1,5 @@
+import { simulateReadableStream, streamText } from "ai";
 import { MockLanguageModelV3 } from "ai/test";
-import { streamText, simulateReadableStream } from "ai";
 
 type ChatMessageInput = {
 	role: "user" | "assistant";

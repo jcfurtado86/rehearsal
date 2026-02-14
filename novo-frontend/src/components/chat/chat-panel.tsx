@@ -1,11 +1,11 @@
-import { useRef, useEffect, memo } from "react";
-import { ChatMessage } from "./chat-message";
-import { ChatInput } from "./chat-input";
-import { TypingIndicator } from "./typing-indicator";
-import { useChatStore } from "@/stores/chat-store";
-import { useAudioStore } from "@/stores/audio-store";
-import { MessageSquare, Sparkles, Wifi, WifiOff } from "lucide-react";
 import { motion } from "framer-motion";
+import { MessageSquare, Sparkles, Wifi, WifiOff } from "lucide-react";
+import { memo, useEffect, useRef } from "react";
+import { useAudioStore } from "@/stores/audio-store";
+import { useChatStore } from "@/stores/chat-store";
+import { ChatInput } from "./chat-input";
+import { ChatMessage } from "./chat-message";
+import { TypingIndicator } from "./typing-indicator";
 
 export const ChatPanel = memo(function ChatPanel() {
 	// Zustand selectors — each subscribes to ONE slice
@@ -15,6 +15,7 @@ export const ChatPanel = memo(function ChatPanel() {
 	const isConnected = useAudioStore((s) => s.isConnected);
 	const sendTextMessage = useAudioStore((s) => s.sendTextMessage);
 	const addRealtimeMessage = useChatStore((s) => s.addRealtimeMessage);
+	const isInteractionLocked = useChatStore((s) => s.isInteractionLocked);
 
 	const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -33,12 +34,16 @@ export const ChatPanel = memo(function ChatPanel() {
 	 * Also add the user's message to the chat so it appears immediately.
 	 */
 	const handleSend = (text: string) => {
-		addRealtimeMessage({
-			role: "user",
-			content: text,
-			id: `user-text-${Date.now()}`,
-			createdAt: new Date().toISOString(),
-		});
+		if (isInteractionLocked) return;
+		addRealtimeMessage(
+			{
+				role: "user",
+				content: text,
+				id: `user-text-${Date.now()}`,
+				createdAt: new Date().toISOString(),
+			},
+			"live",
+		);
 		sendTextMessage(text);
 	};
 
@@ -68,7 +73,7 @@ export const ChatPanel = memo(function ChatPanel() {
 							<WifiOff className="w-2.5 h-2.5 text-muted-foreground/50" />
 						)}
 						<span className="text-[9px] font-sans text-muted-foreground">
-							{isConnected ? "Online" : "Conectando..."}
+							{isConnected ? "Conectado" : "Conectando..."}
 						</span>
 					</div>
 
@@ -112,7 +117,10 @@ export const ChatPanel = memo(function ChatPanel() {
 				</div>
 			</div>
 
-			<ChatInput onSend={handleSend} disabled={isTyping} />
+			<ChatInput
+				onSend={handleSend}
+				disabled={isTyping || isInteractionLocked}
+			/>
 		</div>
 	);
 });

@@ -1,16 +1,17 @@
+import { motion } from "framer-motion";
 import {
-	Settings,
-	BookOpen,
 	ArrowUpRight,
-	Zap,
+	BookOpen,
+	Settings,
 	Volume2,
 	VolumeX,
+	Zap,
 } from "lucide-react";
+import { memo } from "react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
-import { motion } from "framer-motion";
 import { useAudioStore } from "@/stores/audio-store";
-import { memo } from "react";
+import { useChatStore } from "@/stores/chat-store";
 
 /** Gimmick: floating particle that orbits the logo */
 function FloatingParticle({
@@ -45,6 +46,16 @@ export const TopBar = memo(function TopBar() {
 	const isConnected = useAudioStore((s) => s.isConnected);
 	const outputVolume = useAudioStore((s) => s.outputVolume);
 	const setOutputVolume = useAudioStore((s) => s.setOutputVolume);
+	const isInteractionLocked = useChatStore((s) => s.isInteractionLocked);
+	const sessionLoadError = useChatStore((s) => s.sessionLoadError);
+	const hasBootError = Boolean(sessionLoadError);
+	const statusLabel = hasBootError
+		? "Erro de inicialização"
+		: isInteractionLocked
+			? "Carregando..."
+			: isConnected
+				? "Conectado"
+				: "Conectando...";
 
 	return (
 		<motion.header
@@ -105,10 +116,16 @@ export const TopBar = memo(function TopBar() {
 				<div className="hidden sm:flex items-center gap-3 mr-2 px-3 py-1.5 rounded-full bg-secondary/50 border border-border/40">
 					<div className="flex items-center gap-1.5">
 						<div
-							className={`w-1.5 h-1.5 rounded-full ${isConnected ? "bg-emerald-500 animate-pulse" : "bg-muted-foreground/40"}`}
+							className={`w-1.5 h-1.5 rounded-full ${
+								hasBootError
+									? "bg-red-500"
+									: isConnected && !isInteractionLocked
+										? "bg-emerald-500 animate-pulse"
+										: "bg-muted-foreground/40"
+							}`}
 						/>
 						<span className="text-[10px] font-sans text-muted-foreground">
-							{isConnected ? "Online" : "Offline"}
+							{statusLabel}
 						</span>
 					</div>
 					<div className="w-px h-3 bg-border/60" />
@@ -174,7 +191,7 @@ const OutputVolumeControl = memo(function OutputVolumeControl({
 				max={100}
 				step={1}
 				value={[percentValue]}
-				onValueChange={(next) => {
+				onValueChange={(next: number[]) => {
 					const raw = next[0] ?? 0;
 					const clamped = Math.max(0, Math.min(100, raw));
 					onVolumeChange(clamped / 100);

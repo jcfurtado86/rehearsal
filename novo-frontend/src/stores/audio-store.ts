@@ -5,6 +5,11 @@ import { create } from "zustand";
 interface AudioStore {
 	// ── State ──
 	isConnected: boolean;
+	isApiConnecting: boolean;
+	isApiReady: boolean;
+	isMicReady: boolean;
+	isAudioPlayerReady: boolean;
+	audioInitError: string | null;
 	isMuted: boolean;
 	isLeiaSpeaking: boolean;
 	isLeiaGenerating: boolean;
@@ -18,6 +23,11 @@ interface AudioStore {
 
 	// ── State setters (used by the hook) ──
 	setConnected: (v: boolean) => void;
+	setApiConnecting: (v: boolean) => void;
+	setApiReady: (v: boolean) => void;
+	setMicReady: (v: boolean) => void;
+	setAudioPlayerReady: (v: boolean) => void;
+	setAudioInitError: (v: string | null) => void;
 	setMuted: (v: boolean) => void;
 	setLeiaSpeaking: (v: boolean) => void;
 	setLeiaGenerating: (v: boolean) => void;
@@ -26,6 +36,7 @@ interface AudioStore {
 	setUserMediaStream: (stream: MediaStream | null) => void;
 	setToggleMute: (fn: () => void) => void;
 	setSendTextMessage: (fn: (text: string) => void) => void;
+	resetReadiness: () => void;
 	reset: () => void;
 }
 
@@ -34,6 +45,11 @@ const noopText = (_text: string) => {};
 
 const initialState = {
 	isConnected: false,
+	isApiConnecting: false,
+	isApiReady: false,
+	isMicReady: false,
+	isAudioPlayerReady: false,
+	audioInitError: null as string | null,
 	isMuted: false,
 	isLeiaSpeaking: false,
 	isLeiaGenerating: false,
@@ -48,6 +64,11 @@ export const useAudioStore = create<AudioStore>((set) => ({
 	...initialState,
 
 	setConnected: (v) => set({ isConnected: v }),
+	setApiConnecting: (v) => set({ isApiConnecting: v }),
+	setApiReady: (v) => set({ isApiReady: v }),
+	setMicReady: (v) => set({ isMicReady: v }),
+	setAudioPlayerReady: (v) => set({ isAudioPlayerReady: v }),
+	setAudioInitError: (v) => set({ audioInitError: v }),
 	setMuted: (v) => set({ isMuted: v }),
 	setLeiaSpeaking: (v) => set({ isLeiaSpeaking: v }),
 	setLeiaGenerating: (v) => set({ isLeiaGenerating: v }),
@@ -56,6 +77,19 @@ export const useAudioStore = create<AudioStore>((set) => ({
 	setUserMediaStream: (stream) => set({ userMediaStream: stream }),
 	setToggleMute: (fn) => set({ toggleMute: fn }),
 	setSendTextMessage: (fn) => set({ sendTextMessage: fn }),
+
+	resetReadiness: () =>
+		set((state) => ({
+			isConnected: false,
+			isApiConnecting: false,
+			isApiReady: false,
+			isMicReady: false,
+			// O elemento de áudio pode já estar montado; não derrubar esse readiness.
+			isAudioPlayerReady: state.isAudioPlayerReady,
+			audioInitError: null,
+			leiaAudioStream: null,
+			userMediaStream: null,
+		})),
 
 	reset: () => set(initialState),
 }));
