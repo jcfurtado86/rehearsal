@@ -11,6 +11,7 @@ interface AudioStore {
 	isAudioPlayerReady: boolean;
 	audioInitError: string | null;
 	isMuted: boolean;
+	isUserSpeaking: boolean;
 	isLeiaSpeaking: boolean;
 	isLeiaGenerating: boolean;
 	outputVolume: number;
@@ -29,6 +30,7 @@ interface AudioStore {
 	setAudioPlayerReady: (v: boolean) => void;
 	setAudioInitError: (v: string | null) => void;
 	setMuted: (v: boolean) => void;
+	setUserSpeaking: (v: boolean) => void;
 	setLeiaSpeaking: (v: boolean) => void;
 	setLeiaGenerating: (v: boolean) => void;
 	setOutputVolume: (v: number) => void;
@@ -51,6 +53,7 @@ const initialState = {
 	isAudioPlayerReady: false,
 	audioInitError: null as string | null,
 	isMuted: false,
+	isUserSpeaking: false,
 	isLeiaSpeaking: false,
 	isLeiaGenerating: false,
 	outputVolume: 1,
@@ -70,6 +73,7 @@ export const useAudioStore = create<AudioStore>((set) => ({
 	setAudioPlayerReady: (v) => set({ isAudioPlayerReady: v }),
 	setAudioInitError: (v) => set({ audioInitError: v }),
 	setMuted: (v) => set({ isMuted: v }),
+	setUserSpeaking: (v) => set({ isUserSpeaking: v }),
 	setLeiaSpeaking: (v) => set({ isLeiaSpeaking: v }),
 	setLeiaGenerating: (v) => set({ isLeiaGenerating: v }),
 	setOutputVolume: (v) => set({ outputVolume: Math.max(0, Math.min(1, v)) }),
@@ -87,6 +91,7 @@ export const useAudioStore = create<AudioStore>((set) => ({
 			// O elemento de áudio pode já estar montado; não derrubar esse readiness.
 			isAudioPlayerReady: state.isAudioPlayerReady,
 			audioInitError: null,
+			isUserSpeaking: false,
 			leiaAudioStream: null,
 			userMediaStream: null,
 		})),

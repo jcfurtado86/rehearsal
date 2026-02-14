@@ -43,6 +43,7 @@ export class AvatarErrorBoundary extends Component<Props, State> {
 							viewBox="0 0 24 24"
 							stroke="currentColor"
 						>
+							<title>Erro ao carregar avatar</title>
 							<path
 								strokeLinecap="round"
 								strokeLinejoin="round"
@@ -52,17 +53,18 @@ export class AvatarErrorBoundary extends Component<Props, State> {
 						</svg>
 					</div>
 					<h3 className="text-lg font-semibold mb-2">
-						Failed to load 3D Avatar
+						Falha ao carregar avatar 3D
 					</h3>
 					<p className="text-sm text-gray-400 mb-4 text-center max-w-xs">
-						There was an error loading the avatar model. This could be due to a
-						network issue or missing assets.
+						Ocorreu um erro ao carregar o modelo do avatar. Isso pode ter sido
+						causado por problema de rede ou arquivos ausentes.
 					</p>
 					<button
+						type="button"
 						onClick={this.handleRetry}
 						className="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg text-sm font-medium transition-colors"
 					>
-						Try Again
+						Tentar novamente
 					</button>
 				</div>
 			);

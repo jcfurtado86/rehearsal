@@ -1,7 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { motion } from "framer-motion";
 import type React from "react";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 export const Route = createFileRoute("/")({
 	component: HomeComponent,
@@ -10,6 +9,7 @@ export const Route = createFileRoute("/")({
 function HomeComponent() {
 	const [sessionId, setSessionId] = useState("");
 	const navigate = useNavigate();
+	const sessionInputId = useId();
 
 	const handleStart = (e: React.FormEvent) => {
 		e.preventDefault();
@@ -23,11 +23,7 @@ function HomeComponent() {
 
 	return (
 		<div className="flex items-center justify-center min-h-screen bg-background">
-			<motion.div
-				initial={{ opacity: 0, y: 20 }}
-				animate={{ opacity: 1, y: 0 }}
-				className="w-full max-w-md p-8 space-y-6 bg-card rounded-2xl shadow-lg"
-			>
+			<div className="w-full max-w-md p-8 space-y-6 bg-card rounded-2xl shadow-lg">
 				<div className="text-center space-y-2">
 					<img
 						src="/logo/leia_main_dark.png"
@@ -43,13 +39,13 @@ function HomeComponent() {
 				<form onSubmit={handleStart} className="space-y-4">
 					<div>
 						<label
-							htmlFor="sessionId"
+							htmlFor={sessionInputId}
 							className="block text-sm font-medium mb-2"
 						>
 							ID da Sessão
 						</label>
 						<input
-							id="sessionId"
+							id={sessionInputId}
 							type="text"
 							value={sessionId}
 							onChange={(e) => setSessionId(e.target.value)}
@@ -59,16 +55,14 @@ function HomeComponent() {
 						/>
 					</div>
 
-					<motion.button
+					<button
 						type="submit"
-						whileHover={{ scale: 1.02 }}
-						whileTap={{ scale: 0.98 }}
 						className="w-full py-3 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground font-medium transition-colors"
 					>
 						Iniciar Sessão
-					</motion.button>
+					</button>
 				</form>
-			</motion.div>
+			</div>
 		</div>
 	);
 }

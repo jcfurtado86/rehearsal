@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 
 export type LiveWaveformProps = HTMLAttributes<HTMLDivElement> & {
 	active?: boolean;
+	vadActive?: boolean;
 	processing?: boolean;
 	deviceId?: string;
 	/** External MediaStream to use instead of creating one internally */
@@ -31,6 +32,7 @@ export type LiveWaveformProps = HTMLAttributes<HTMLDivElement> & {
 
 export const LiveWaveform = ({
 	active = false,
+	vadActive = false,
 	processing = false,
 	deviceId,
 	stream: externalStream,
@@ -239,7 +241,9 @@ export const LiveWaveform = ({
 		if (!active) {
 			// Only stop tracks if we created the stream internally
 			if (streamRef.current && !externalStream) {
-				streamRef.current.getTracks().forEach((track) => track.stop());
+				streamRef.current.getTracks().forEach((track) => {
+					track.stop();
+				});
 				onStreamEnd?.();
 			}
 			streamRef.current = null;
@@ -312,7 +316,9 @@ export const LiveWaveform = ({
 		return () => {
 			// Only stop tracks if we created the stream internally
 			if (streamRef.current && createdStreamInternally) {
-				streamRef.current.getTracks().forEach((track) => track.stop());
+				streamRef.current.getTracks().forEach((track) => {
+					track.stop();
+				});
 				onStreamEnd?.();
 			}
 			streamRef.current = null;
@@ -368,10 +374,23 @@ export const LiveWaveform = ({
 						const startFreq = Math.floor(dataArray.length * 0.05);
 						const endFreq = Math.floor(dataArray.length * 0.4);
 						const relevantData = dataArray.slice(startFreq, endFreq);
+						const avg =
+							relevantData.reduce((acc, value) => acc + value, 0) /
+							Math.max(1, relevantData.length);
+						const normalizedAvg = (avg / 255) * sensitivity;
+						const isVoiceFrame = vadActive && normalizedAvg > 0.03;
 
 						const barCount = Math.floor(rect.width / (barWidth + barGap));
 						const halfCount = Math.floor(barCount / 2);
 						const newBars: number[] = [];
+
+						if (!isVoiceFrame) {
+							staticBarsRef.current = Array.from({ length: barCount }, () => 0);
+							lastActiveDataRef.current = staticBarsRef.current;
+							needsRedrawRef.current = true;
+							rafId = requestAnimationFrame(animate);
+							return;
+						}
 
 						// Mirror the data for symmetric display
 						for (let i = halfCount - 1; i >= 0; i--) {
@@ -382,7 +401,7 @@ export const LiveWaveform = ({
 								1,
 								(relevantData[dataIndex] / 255) * sensitivity,
 							);
-							newBars.push(Math.max(0.05, value));
+							newBars.push(Math.max(0.08, value));
 						}
 
 						for (let i = 0; i < halfCount; i++) {
@@ -393,7 +412,7 @@ export const LiveWaveform = ({
 								1,
 								(relevantData[dataIndex] / 255) * sensitivity,
 							);
-							newBars.push(Math.max(0.05, value));
+							newBars.push(Math.max(0.08, value));
 						}
 
 						staticBarsRef.current = newBars;
@@ -409,9 +428,10 @@ export const LiveWaveform = ({
 							sum += relevantData[i];
 						}
 						const average = (sum / relevantData.length / 255) * sensitivity;
+						const value = vadActive && average > 0.03 ? average : 0;
 
 						// Add to history
-						historyRef.current.push(Math.min(1, Math.max(0.05, average)));
+						historyRef.current.push(Math.min(1, Math.max(0, value)));
 						lastActiveDataRef.current = [...historyRef.current];
 
 						// Maintain history size
@@ -450,7 +470,7 @@ export const LiveWaveform = ({
 				// Static mode - bars in fixed positions
 				const dataToRender = processing
 					? staticBarsRef.current
-					: active
+					: active && vadActive
 						? staticBarsRef.current
 						: staticBarsRef.current.length > 0
 							? staticBarsRef.current
@@ -539,6 +559,7 @@ export const LiveWaveform = ({
 		processing,
 		sensitivity,
 		updateRate,
+		vadActive,
 		historySize,
 		barWidth,
 		baseBarHeight,
@@ -557,10 +578,10 @@ export const LiveWaveform = ({
 			style={{ height: heightStyle }}
 			aria-label={
 				active
-					? "Live audio waveform"
+					? "Forma de onda de áudio ao vivo"
 					: processing
-						? "Processing audio"
-						: "Audio waveform idle"
+						? "Processando áudio"
+						: "Forma de onda de áudio inativa"
 			}
 			role="img"
 			{...props}
@@ -571,7 +592,6 @@ export const LiveWaveform = ({
 			<canvas
 				className="block h-full w-full"
 				ref={canvasRef}
-				aria-hidden="true"
 			/>
 		</div>
 	);

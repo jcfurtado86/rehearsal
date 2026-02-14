@@ -11,18 +11,29 @@ export function Experience() {
 
 	// Get viewport dimensions at the z-position of the background plane
 	// This accounts for perspective camera distortion
-	const viewportAtZ = viewport.getCurrentViewport(camera, [0, 0, BACKGROUND_Z]);
+	const viewportAtZ = viewport.getCurrentViewport(camera, [0, 0, BACKGROUND_Z]) as {
+		width: number;
+		height: number;
+	};
 
 	// Calculate plane dimensions that maintain the image's aspect ratio
 	// while covering the entire viewport (like CSS background-size: cover)
 	const planeDimensions = useMemo(() => {
-		if (!texture.image)
+		const image = texture.image as
+			| {
+					width: number;
+					height: number;
+			  }
+			| undefined;
+
+		if (!image)
 			return { width: viewportAtZ.width, height: viewportAtZ.height };
 
-		const imageAspect = texture.image.width / texture.image.height;
+		const imageAspect = image.width / image.height;
 		const viewportAspect = viewportAtZ.width / viewportAtZ.height;
 
-		let width, height;
+		let width: number;
+		let height: number;
 
 		// "Cover" behavior: scale to fill viewport while maintaining aspect ratio
 		if (imageAspect > viewportAspect) {

@@ -1,4 +1,3 @@
-import { motion } from "framer-motion";
 import { MessageSquare, Sparkles, Wifi, WifiOff } from "lucide-react";
 import { memo, useEffect, useRef } from "react";
 import { useAudioStore } from "@/stores/audio-store";
@@ -8,7 +7,6 @@ import { ChatMessage } from "./chat-message";
 import { TypingIndicator } from "./typing-indicator";
 
 export const ChatPanel = memo(function ChatPanel() {
-	// Zustand selectors — each subscribes to ONE slice
 	const messages = useChatStore((s) => s.messages);
 	const isTyping = useChatStore((s) => s.isTyping);
 	const sessionId = useChatStore((s) => s.sessionId);
@@ -16,23 +14,19 @@ export const ChatPanel = memo(function ChatPanel() {
 	const sendTextMessage = useAudioStore((s) => s.sendTextMessage);
 	const addRealtimeMessage = useChatStore((s) => s.addRealtimeMessage);
 	const isInteractionLocked = useChatStore((s) => s.isInteractionLocked);
+	const messageCount = messages.length;
 
 	const scrollRef = useRef<HTMLDivElement | null>(null);
 
-	// Auto-scroll to bottom on new messages
 	useEffect(() => {
-		if (scrollRef.current) {
+		if (messageCount > 0 && scrollRef.current) {
 			scrollRef.current.scrollTo({
 				top: scrollRef.current.scrollHeight,
 				behavior: "smooth",
 			});
 		}
-	}, [messages]);
+	}, [messageCount]);
 
-	/**
-	 * Send typed text via the Realtime API data channel.
-	 * Also add the user's message to the chat so it appears immediately.
-	 */
 	const handleSend = (text: string) => {
 		if (isInteractionLocked) return;
 		addRealtimeMessage(
@@ -48,67 +42,52 @@ export const ChatPanel = memo(function ChatPanel() {
 	};
 
 	return (
-		<div className="flex flex-col h-full min-w-0 bg-background">
-			{/* Chat header */}
-			<div className="flex items-center justify-between px-5 py-3 border-b border-border/30 bg-card/40">
+		<div className="flex h-full min-w-0 flex-col bg-background">
+			<div className="flex items-center justify-between border-b border-border/30 bg-card/40 px-5 py-3">
 				<div className="flex items-center gap-3">
-					<div className="flex items-center justify-center w-8 h-8 rounded-lg bg-primary/10 border border-primary/20">
-						<MessageSquare className="w-4 h-4 text-primary" />
+					<div className="flex h-8 w-8 items-center justify-center rounded-lg border border-primary/20 bg-primary/10">
+						<MessageSquare className="h-4 w-4 text-primary" />
 					</div>
 					<div>
-						<h3 className="text-sm font-slab font-semibold text-foreground">
+						<h3 className="font-slab text-sm font-semibold text-foreground">
 							Conversa
 						</h3>
-						<p className="text-[10px] font-sans text-muted-foreground">
+						<p className="font-sans text-[10px] text-muted-foreground">
 							Sessão {sessionId ? `#${sessionId.slice(0, 8)}` : ""}
 						</p>
 					</div>
 				</div>
 				<div className="flex items-center gap-2">
-					{/* Connection status */}
-					<div className="flex items-center gap-1.5 px-2 py-1 rounded-full bg-secondary/50 border border-border/30">
+					<div className="flex items-center gap-1.5 rounded-full border border-border/30 bg-secondary/50 px-2 py-1">
 						{isConnected ? (
-							<Wifi className="w-2.5 h-2.5 text-emerald-500" />
+							<Wifi className="h-2.5 w-2.5 text-emerald-500" />
 						) : (
-							<WifiOff className="w-2.5 h-2.5 text-muted-foreground/50" />
+							<WifiOff className="h-2.5 w-2.5 text-muted-foreground/50" />
 						)}
-						<span className="text-[9px] font-sans text-muted-foreground">
+						<span className="font-sans text-[9px] text-muted-foreground">
 							{isConnected ? "Conectado" : "Conectando..."}
 						</span>
 					</div>
 
-					{/* Message count */}
-					<motion.div
-						key={messages.length}
-						initial={{ scale: 0.9 }}
-						animate={{ scale: 1 }}
-						transition={{ type: "spring", stiffness: 400, damping: 20 }}
-						className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary border border-border/40"
-					>
-						<Sparkles className="w-3 h-3 text-primary" />
-						<span className="text-[10px] font-sans font-medium text-muted-foreground">
-							{messages.length}
+					<div className="flex items-center gap-1.5 rounded-full border border-border/40 bg-secondary px-2.5 py-1">
+						<Sparkles className="h-3 w-3 text-primary" />
+						<span className="font-sans text-[10px] font-medium text-muted-foreground">
+							{messageCount}
 						</span>
-					</motion.div>
+					</div>
 				</div>
 			</div>
 
-			{/* Messages */}
 			<div ref={scrollRef} className="flex-1 overflow-y-auto px-5 py-4">
-				<div className="max-w-3xl mx-auto flex flex-col gap-4">
+				<div className="mx-auto flex max-w-3xl flex-col gap-4">
 					<div className="flex items-center justify-center py-3">
-						<motion.div
-							initial={{ opacity: 0, scale: 0.9 }}
-							animate={{ opacity: 1, scale: 1 }}
-							transition={{ delay: 0.1 }}
-							className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-secondary/50 border border-border/30"
-						>
-							<div className="w-1 h-1 rounded-full bg-primary" />
-							<span className="text-[10px] font-sans text-muted-foreground">
+						<div className="flex items-center gap-2 rounded-full border border-border/30 bg-secondary/50 px-3 py-1.5">
+							<div className="h-1 w-1 rounded-full bg-primary" />
+							<span className="font-sans text-[10px] text-muted-foreground">
 								Sessão iniciada
 							</span>
-							<div className="w-1 h-1 rounded-full bg-primary" />
-						</motion.div>
+							<div className="h-1 w-1 rounded-full bg-primary" />
+						</div>
 					</div>
 					{messages.map((msg) => (
 						<ChatMessage key={msg.id} message={msg} />

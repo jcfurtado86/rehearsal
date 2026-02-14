@@ -1,4 +1,3 @@
-import { motion } from "framer-motion";
 import {
 	ArrowUpRight,
 	BookOpen,
@@ -7,40 +6,11 @@ import {
 	VolumeX,
 	Zap,
 } from "lucide-react";
-import { memo } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { useAudioStore } from "@/stores/audio-store";
 import { useChatStore } from "@/stores/chat-store";
-
-/** Gimmick: floating particle that orbits the logo */
-function FloatingParticle({
-	delay,
-	size,
-	duration,
-}: {
-	delay: number;
-	size: number;
-	duration: number;
-}) {
-	return (
-		<motion.div
-			className="absolute rounded-full bg-primary/30"
-			style={{ width: size, height: size }}
-			animate={{
-				x: [0, 12, -8, 6, 0],
-				y: [-4, 8, 4, -10, -4],
-				opacity: [0.2, 0.6, 0.3, 0.5, 0.2],
-			}}
-			transition={{
-				duration,
-				repeat: Number.POSITIVE_INFINITY,
-				delay,
-				ease: "easeInOut",
-			}}
-		/>
-	);
-}
 
 export const TopBar = memo(function TopBar() {
 	const isConnected = useAudioStore((s) => s.isConnected);
@@ -58,77 +28,43 @@ export const TopBar = memo(function TopBar() {
 				: "Conectando...";
 
 	return (
-		<motion.header
-			initial={{ y: -20, opacity: 0 }}
-			animate={{ y: 0, opacity: 1 }}
-			transition={{ duration: 0.4, ease: "easeOut" }}
-			className="flex items-center justify-between px-5 h-14 border-b border-border bg-card"
-		>
+		<header className="flex h-14 items-center justify-between border-b border-border bg-card px-5">
 			<div className="flex items-center gap-3">
-				<motion.div
-					whileHover={{ rotate: 15, scale: 1.1 }}
-					transition={{ type: "spring", stiffness: 400, damping: 15 }}
-					className="relative flex items-center justify-center w-8 h-8 rounded-lg bg-primary/10 border border-primary/20"
-				>
-					<Zap className="w-4 h-4 text-primary" />
-					{/* Gimmick floating particles */}
-					<FloatingParticle delay={0} size={3} duration={4} />
-					<FloatingParticle delay={1.3} size={2} duration={5} />
-					<FloatingParticle delay={2.6} size={2.5} duration={3.5} />
-				</motion.div>
-				<div className="flex items-center gap-1.5">
-					<motion.h1
-						className="font-slab text-base font-bold tracking-tight text-foreground"
-						initial={{ opacity: 0, x: -10 }}
-						animate={{ opacity: 1, x: 0 }}
-						transition={{ delay: 0.2 }}
-					>
-						LEIA
-					</motion.h1>
-					<motion.span
-						className="text-muted-foreground font-sans text-[11px] tracking-widest uppercase font-medium"
-						initial={{ opacity: 0, x: -6 }}
-						animate={{ opacity: 1, x: 0 }}
-						transition={{ delay: 0.35 }}
-					>
-						Workbench
-					</motion.span>
+				<div className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-primary/20 bg-primary/10">
+					<Zap className="h-4 w-4 text-primary" />
 				</div>
-				<motion.div
-					className="hidden sm:flex items-center ml-2 px-2 py-0.5 rounded-full bg-primary/10 border border-primary/20"
-					initial={{ scale: 0 }}
-					animate={{ scale: 1 }}
-					transition={{
-						delay: 0.5,
-						type: "spring",
-						stiffness: 500,
-						damping: 20,
-					}}
-				>
-					<span className="text-[10px] font-sans font-semibold text-primary tracking-wider uppercase">
+				<div className="flex items-center gap-1.5">
+					<h1 className="font-slab text-base font-bold tracking-tight text-foreground">
+						LEIA
+					</h1>
+					<span className="font-sans text-[11px] font-medium tracking-widest text-muted-foreground uppercase">
+						Workbench
+					</span>
+				</div>
+				<div className="ml-2 hidden items-center rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 sm:flex">
+					<span className="font-sans text-[10px] font-semibold tracking-wider text-primary uppercase">
 						Beta
 					</span>
-				</motion.div>
+				</div>
 			</div>
 
 			<nav className="flex items-center gap-2">
-				{/* Connection status + Volume meter */}
-				<div className="hidden sm:flex items-center gap-3 mr-2 px-3 py-1.5 rounded-full bg-secondary/50 border border-border/40">
+				<div className="mr-2 hidden items-center gap-3 rounded-full border border-border/40 bg-secondary/50 px-3 py-1.5 sm:flex">
 					<div className="flex items-center gap-1.5">
 						<div
-							className={`w-1.5 h-1.5 rounded-full ${
+							className={`h-1.5 w-1.5 rounded-full ${
 								hasBootError
 									? "bg-red-500"
 									: isConnected && !isInteractionLocked
-										? "bg-emerald-500 animate-pulse"
+										? "bg-emerald-500"
 										: "bg-muted-foreground/40"
 							}`}
 						/>
-						<span className="text-[10px] font-sans text-muted-foreground">
+						<span className="font-sans text-[10px] text-muted-foreground">
 							{statusLabel}
 						</span>
 					</div>
-					<div className="w-px h-3 bg-border/60" />
+					<div className="h-3 w-px bg-border/60" />
 					<OutputVolumeControl
 						outputVolume={outputVolume}
 						onVolumeChange={setOutputVolume}
@@ -138,36 +74,31 @@ export const TopBar = memo(function TopBar() {
 				<Button
 					variant="ghost"
 					size="sm"
-					className="text-muted-foreground hover:text-foreground gap-1.5 text-xs font-sans h-8"
+					className="h-8 gap-1.5 font-sans text-xs text-muted-foreground hover:text-foreground"
 				>
-					<BookOpen className="w-3.5 h-3.5" />
-					<span className="hidden sm:inline">Instrucoes</span>
+					<BookOpen className="h-3.5 w-3.5" />
+					<span className="hidden sm:inline">Instruções</span>
 				</Button>
 				<Button
 					variant="ghost"
 					size="sm"
-					className="text-muted-foreground hover:text-foreground gap-1.5 text-xs font-sans h-8"
+					className="h-8 gap-1.5 font-sans text-xs text-muted-foreground hover:text-foreground"
 				>
-					<Settings className="w-3.5 h-3.5" />
-					<span className="hidden sm:inline">Configuracoes</span>
+					<Settings className="h-3.5 w-3.5" />
+					<span className="hidden sm:inline">Configurações</span>
 				</Button>
-				<motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
-					<Button
-						size="sm"
-						className="ml-1 bg-primary text-primary-foreground hover:bg-primary/90 gap-1.5 text-xs font-sans font-semibold h-8 rounded-lg"
-					>
-						Ir para Editor
-						<ArrowUpRight className="w-3 h-3" />
-					</Button>
-				</motion.div>
+				<Button
+					size="sm"
+					className="ml-1 h-8 gap-1.5 rounded-lg bg-primary font-sans text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+				>
+					Ir para Editor
+					<ArrowUpRight className="h-3 w-3" />
+				</Button>
 			</nav>
-		</motion.header>
+		</header>
 	);
 });
 
-/**
- * Output volume control for LEIA playback
- */
 const OutputVolumeControl = memo(function OutputVolumeControl({
 	outputVolume,
 	onVolumeChange,
@@ -177,23 +108,40 @@ const OutputVolumeControl = memo(function OutputVolumeControl({
 }) {
 	const percentValue = Math.max(0, Math.min(100, outputVolume * 100));
 	const isMuted = percentValue <= 0.5;
+	const [draftPercent, setDraftPercent] = useState(percentValue);
+	const draggingRef = useRef(false);
+
+	useEffect(() => {
+		if (!draggingRef.current) {
+			setDraftPercent(percentValue);
+		}
+	}, [percentValue]);
 
 	return (
 		<div className="flex items-center gap-2">
 			{isMuted ? (
-				<VolumeX className="w-3 h-3 text-muted-foreground/70" />
+				<VolumeX className="h-3 w-3 text-muted-foreground/70" />
 			) : (
-				<Volume2 className="w-3 h-3 text-muted-foreground/70" />
+				<Volume2 className="h-3 w-3 text-muted-foreground/70" />
 			)}
 			<Slider
 				aria-label="Volume de saída"
 				min={0}
 				max={100}
 				step={1}
-				value={[percentValue]}
+				value={[draftPercent]}
 				onValueChange={(next: number[]) => {
+					draggingRef.current = true;
 					const raw = next[0] ?? 0;
 					const clamped = Math.max(0, Math.min(100, raw));
+					setDraftPercent(clamped);
+					onVolumeChange(clamped / 100);
+				}}
+				onValueCommit={(next: number[]) => {
+					draggingRef.current = false;
+					const raw = next[0] ?? 0;
+					const clamped = Math.max(0, Math.min(100, raw));
+					setDraftPercent(clamped);
 					onVolumeChange(clamped / 100);
 				}}
 				className="w-20"

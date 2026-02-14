@@ -1,51 +1,35 @@
-import { fileURLToPath, URL } from "node:url";
-import tailwindcss from "@tailwindcss/vite";
-import { devtools } from "@tanstack/devtools-vite";
-import { tanstackStart } from "@tanstack/react-start/plugin/vite";
-import viteReact from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
-import { viteStaticCopy } from "vite-plugin-static-copy";
-import tsConfigPaths from "vite-tsconfig-paths";
+import { defineConfig } from "vite"
+import { devtools } from "@tanstack/devtools-vite"
+import viteReact from "@vitejs/plugin-react"
+import tsConfigPaths from "vite-tsconfig-paths"
+import tailwindcss from "@tailwindcss/vite"
+import { tanstackStart } from "@tanstack/react-start/plugin/vite"
+import { fileURLToPath, URL } from "node:url"
+import { nitro } from "nitro/vite"
+import copy from "rollup-plugin-copy"
 
-export default defineConfig({
-	plugins: [
-		tsConfigPaths(),
-		devtools(),
-		tanstackStart(),
-		viteReact({
-			babel: {
-				plugins: ["babel-plugin-react-compiler"],
-			},
-		}),
-		tailwindcss(),
-		viteStaticCopy({
-			targets: [
-				{
-					src: "node_modules/@ricky0123/vad-web/dist/vad.worklet.bundle.min.js",
-					dest: "./",
-				},
-				{
-					src: "node_modules/@ricky0123/vad-web/dist/silero_vad_v5.onnx",
-					dest: "./",
-				},
-				{
-					src: "node_modules/@ricky0123/vad-web/dist/silero_vad_legacy.onnx",
-					dest: "./",
-				},
-				{
-					src: "node_modules/onnxruntime-web/dist/*.wasm",
-					dest: "./",
-				},
-				{
-					src: "node_modules/onnxruntime-web/dist/*.mjs",
-					dest: "./",
-				},
-			],
-		}),
-	],
-	resolve: {
-		alias: {
-			"@": fileURLToPath(new URL("./src", import.meta.url)),
-		},
-	},
-});
+export default defineConfig(() => ({
+  plugins: [
+    copy({
+      targets: [
+        { src: "node_modules/@ricky0123/vad-web/dist/vad.worklet.bundle.min.js", dest: "public" },
+        { src: "node_modules/@ricky0123/vad-web/dist/silero_vad_v5.onnx", dest: "public" },
+        { src: "node_modules/@ricky0123/vad-web/dist/silero_vad_legacy.onnx", dest: "public" },
+        { src: "node_modules/onnxruntime-web/dist/*.wasm", dest: "public" },
+        { src: "node_modules/onnxruntime-web/dist/*.mjs", dest: "public" },
+      ],
+      hook: "buildStart", // runs before anything else
+    }),
+    tsConfigPaths(),
+    devtools(),
+    tanstackStart(),
+    nitro(),
+    viteReact(),
+    tailwindcss(),
+  ].filter(Boolean),
+  resolve: {
+    alias: {
+      "@": fileURLToPath(new URL("./src", import.meta.url)),
+    },
+  },
+}))

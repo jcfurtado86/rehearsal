@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite --port 3000",
     "build": "vite build && tsc",
-    "preview": "vite preview",
+    "preview": "node .output/server/index.mjs",
     "test": "vitest run",
     "format": "biome format",
     "lint": "biome lint",
@@ -44,6 +44,7 @@
     "framer-motion": "^11.18.0",
     "lucide-react": "^0.561.0",
     "marked": "^15.0.8",
+    "nitro": "npm:nitro-nightly@latest",
     "onnxruntime-web": "^1.24.1",
     "radix-ui": "^1.4.3",
     "react": "^19.2.0",
@@ -75,9 +76,9 @@
     "babel-plugin-react-compiler": "^1.0.0",
     "drizzle-kit": "^0.31.9",
     "jsdom": "^27.0.0",
+    "rollup-plugin-copy": "^3.5.0",
     "typescript": "^5.7.2",
     "vite": "^7.1.7",
-    "vite-plugin-static-copy": "^3.2.0",
     "vite-tsconfig-paths": "^6.1.0",
     "vitest": "^3.0.5",
     "web-vitals": "^5.1.0"

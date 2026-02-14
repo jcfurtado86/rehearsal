@@ -27,7 +27,7 @@ const MOCK_RESPONSES = [
  *
  * Uses local audio files with lipsync and local VAD for speech detection.
  */
-export function useMockAudio(sessionId: string, enabled: boolean) {
+export function useMockAudio(_sessionId: string, enabled: boolean) {
 	const audioCtxRef = useRef<AudioContext | null>(null);
 	const analyserRef = useRef<AnalyserNode | null>(null);
 	const mediaStreamRef = useRef<MediaStream | null>(null);
@@ -42,14 +42,8 @@ export function useMockAudio(sessionId: string, enabled: boolean) {
 	const leiaAudioRef = useRef<HTMLAudioElement | null>(null);
 	const outputVolumeRef = useRef<number>(useAudioStore.getState().outputVolume);
 
-	// Store refs for stable access
-	const store = useAudioStore;
-	const chatStore = useChatStore;
-
-	const clampVolume = (value: number) => Math.max(0, Math.min(1, value));
-
 	const applyOutputVolume = useCallback((value: number) => {
-		const next = clampVolume(value);
+		const next = Math.max(0, Math.min(1, value));
 		outputVolumeRef.current = next;
 		if (leiaAudioRef.current) {
 			leiaAudioRef.current.volume = next;
@@ -71,11 +65,11 @@ export function useMockAudio(sessionId: string, enabled: boolean) {
 	// ── Simulate speaking duration when audio fails ──
 	const simulateSpeakingDuration = useCallback(() => {
 		console.log("[Mock] Simulating speaking duration (audio unavailable)");
-		store.getState().setLeiaSpeaking(true);
+		useAudioStore.getState().setLeiaSpeaking(true);
 		const duration = 2000 + Math.random() * 2000;
 		setTimeout(() => {
 			console.log("[Mock] Simulated speaking ended");
-			store.getState().setLeiaSpeaking(false);
+			useAudioStore.getState().setLeiaSpeaking(false);
 			isPlayingRef.current = false;
 		}, duration);
 	}, []);
@@ -94,11 +88,11 @@ export function useMockAudio(sessionId: string, enabled: boolean) {
 
 		console.log("[Mock] Generating response...");
 		isPlayingRef.current = true;
-		store.getState().setLeiaGenerating(true);
+		useAudioStore.getState().setLeiaGenerating(true);
 
 		const ts = new Date();
 		// Add fake user message (VAD detected speech)
-		chatStore.getState().addRealtimeMessage({
+		useChatStore.getState().addRealtimeMessage({
 			role: "user",
 			content: "(Debug) Fala detectada pelo microfone...",
 			id: `user-mock-${ts.getTime()}`,
@@ -110,13 +104,13 @@ export function useMockAudio(sessionId: string, enabled: boolean) {
 		// Simulate "thinking" delay before response
 		setTimeout(() => {
 			console.log("[Mock] Generating assistant response...");
-			store.getState().setLeiaGenerating(false);
+			useAudioStore.getState().setLeiaGenerating(false);
 
 			// Get random response text
 			const responseText = getRandomResponse();
 
 			// Add assistant message
-			chatStore.getState().addRealtimeMessage({
+			useChatStore.getState().addRealtimeMessage({
 				role: "assistant",
 				content: responseText,
 				id: `asst-mock-${Date.now()}`,
@@ -131,7 +125,7 @@ export function useMockAudio(sessionId: string, enabled: boolean) {
 				const audioSrc = getRandomAudio();
 				console.log("[Mock] Playing audio:", audioSrc);
 				audio.src = audioSrc;
-				applyOutputVolume(store.getState().outputVolume);
+				applyOutputVolume(useAudioStore.getState().outputVolume);
 
 				// Connect to lipsync manager
 				const mgr = getLipsyncManager();
@@ -158,7 +152,12 @@ export function useMockAudio(sessionId: string, enabled: boolean) {
 				simulateSpeakingDuration();
 			}
 		}, 500);
-	}, [getRandomResponse, getRandomAudio, simulateSpeakingDuration]);
+	}, [
+		applyOutputVolume,
+		getRandomAudio,
+		getRandomResponse,
+		simulateSpeakingDuration,
+	]);
 
 	// Store the callback in a ref so the interval always calls the latest version
 	const playMockResponseRef = useRef(playMockResponse);
@@ -172,8 +171,8 @@ export function useMockAudio(sessionId: string, enabled: boolean) {
 			console.log("[Mock] Requesting microphone access...");
 			const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
 			mediaStreamRef.current = stream;
-			store.getState().setUserMediaStream(stream);
-			store.getState().setMicReady(true);
+			useAudioStore.getState().setUserMediaStream(stream);
+			useAudioStore.getState().setMicReady(true);
 			console.log("[Mock] Microphone access granted");
 
 			const AudioCtx =
@@ -199,6 +198,7 @@ export function useMockAudio(sessionId: string, enabled: boolean) {
 
 			const buf = new Uint8Array(analyser.frequencyBinCount);
 			isSpeakingRef.current = false;
+			useAudioStore.getState().setUserSpeaking(false);
 			lastActivityRef.current = 0;
 
 			activityCheckRef.current = setInterval(() => {
@@ -222,6 +222,7 @@ export function useMockAudio(sessionId: string, enabled: boolean) {
 					if (!isSpeakingRef.current) {
 						console.log("[Mock] Speech started (RMS:", rms.toFixed(1), ")");
 						isSpeakingRef.current = true;
+						useAudioStore.getState().setUserSpeaking(true);
 					}
 					lastActivityRef.current = Date.now();
 				} else {
@@ -232,22 +233,23 @@ export function useMockAudio(sessionId: string, enabled: boolean) {
 					) {
 						console.log("[Mock] Silence detected, triggering response");
 						isSpeakingRef.current = false;
+						useAudioStore.getState().setUserSpeaking(false);
 						// Call via ref to get latest version
 						playMockResponseRef.current();
 					}
 				}
 			}, 100);
 
-			store.getState().setConnected(true);
-			store.getState().setApiConnecting(false);
-			store.getState().setApiReady(true);
+			useAudioStore.getState().setConnected(true);
+			useAudioStore.getState().setApiConnecting(false);
+			useAudioStore.getState().setApiReady(true);
 			console.log("[Mock] VAD Started successfully - speak into your mic!");
 		} catch (e) {
 			console.error("[Mock] VAD Init failed:", e);
-			store.getState().setApiConnecting(false);
-			store.getState().setApiReady(false);
-			store.getState().setMicReady(false);
-			store
+			useAudioStore.getState().setApiConnecting(false);
+			useAudioStore.getState().setApiReady(false);
+			useAudioStore.getState().setMicReady(false);
+			useAudioStore
 				.getState()
 				.setAudioInitError("Falha ao inicializar áudio no modo debug.");
 		}
@@ -266,17 +268,20 @@ export function useMockAudio(sessionId: string, enabled: boolean) {
 			audioCtxRef.current = null;
 		}
 		if (mediaStreamRef.current) {
-			mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+			mediaStreamRef.current.getTracks().forEach((track) => {
+				track.stop();
+			});
 			mediaStreamRef.current = null;
 		}
 
-		store.getState().setConnected(false);
-		store.getState().setApiConnecting(false);
-		store.getState().setApiReady(false);
-		store.getState().setMicReady(false);
-		store.getState().setAudioPlayerReady(false);
-		store.getState().setLeiaSpeaking(false);
-		store.getState().setLeiaGenerating(false);
+		useAudioStore.getState().setConnected(false);
+		useAudioStore.getState().setApiConnecting(false);
+		useAudioStore.getState().setApiReady(false);
+		useAudioStore.getState().setMicReady(false);
+		useAudioStore.getState().setUserSpeaking(false);
+		useAudioStore.getState().setAudioPlayerReady(false);
+		useAudioStore.getState().setLeiaSpeaking(false);
+		useAudioStore.getState().setLeiaGenerating(false);
 
 		if (leiaAudioRef.current) {
 			leiaAudioRef.current.pause();
@@ -299,7 +304,7 @@ export function useMockAudio(sessionId: string, enabled: boolean) {
 				const track = stream.getAudioTracks()[0];
 				if (track) {
 					track.enabled = !track.enabled;
-					store.getState().setMuted(!track.enabled);
+					useAudioStore.getState().setMuted(!track.enabled);
 					console.log("[Mock] Mute toggled:", !track.enabled);
 				}
 			}
@@ -310,8 +315,8 @@ export function useMockAudio(sessionId: string, enabled: boolean) {
 			console.log("[Mock] Text message received:", text);
 			if (isPlayingRef.current) return;
 			if (!text.trim()) return;
-			const audioState = store.getState();
-			const chatState = chatStore.getState();
+			const audioState = useAudioStore.getState();
+			const chatState = useChatStore.getState();
 			const isBootReady =
 				audioState.isAudioPlayerReady &&
 				audioState.isMicReady &&
@@ -321,13 +326,13 @@ export function useMockAudio(sessionId: string, enabled: boolean) {
 
 			isPlayingRef.current = true;
 
-			store.getState().setLeiaGenerating(true);
+			useAudioStore.getState().setLeiaGenerating(true);
 
 			setTimeout(() => {
-				store.getState().setLeiaGenerating(false);
+				useAudioStore.getState().setLeiaGenerating(false);
 
 				const responseText = getRandomResponse();
-				chatStore.getState().addRealtimeMessage({
+				useChatStore.getState().addRealtimeMessage({
 					role: "assistant",
 					content: responseText,
 					id: `asst-text-${Date.now()}`,
@@ -339,7 +344,7 @@ export function useMockAudio(sessionId: string, enabled: boolean) {
 				if (audio) {
 					const audioSrc = getRandomAudio();
 					audio.src = audioSrc;
-					applyOutputVolume(store.getState().outputVolume);
+					applyOutputVolume(useAudioStore.getState().outputVolume);
 
 					const mgr = getLipsyncManager();
 					if (mgr) {
@@ -359,9 +364,15 @@ export function useMockAudio(sessionId: string, enabled: boolean) {
 			}, 500);
 		};
 
-		store.getState().setToggleMute(toggleMuteFn);
-		store.getState().setSendTextMessage(sendTextFn);
-	}, [enabled, getRandomResponse, getRandomAudio, simulateSpeakingDuration]);
+		useAudioStore.getState().setToggleMute(toggleMuteFn);
+		useAudioStore.getState().setSendTextMessage(sendTextFn);
+	}, [
+		applyOutputVolume,
+		enabled,
+		getRandomAudio,
+		getRandomResponse,
+		simulateSpeakingDuration,
+	]);
 
 	// ── Effect: Mount/Unmount ──
 	useEffect(() => {
@@ -372,10 +383,10 @@ export function useMockAudio(sessionId: string, enabled: boolean) {
 			// Não limpar readiness global aqui para não sobrescrever o fluxo realtime real.
 			return;
 		}
-		store.getState().setApiConnecting(true);
-		store.getState().setApiReady(false);
-		store.getState().setMicReady(false);
-		store.getState().setAudioInitError(null);
+		useAudioStore.getState().setApiConnecting(true);
+		useAudioStore.getState().setApiReady(false);
+		useAudioStore.getState().setMicReady(false);
+		useAudioStore.getState().setAudioInitError(null);
 
 		// Initialize lipsync
 		initLipsync().then(() => {
@@ -388,25 +399,25 @@ export function useMockAudio(sessionId: string, enabled: boolean) {
 		audio.preload = "auto";
 		document.body.appendChild(audio);
 		leiaAudioRef.current = audio;
-		applyOutputVolume(store.getState().outputVolume);
-		store.getState().setAudioPlayerReady(true);
+		applyOutputVolume(useAudioStore.getState().outputVolume);
+		useAudioStore.getState().setAudioPlayerReady(true);
 		console.log("[Mock] Created audio element");
 
 		// Audio event handlers
 		const onPlaying = () => {
 			console.log("[Mock] Audio playing event");
-			store.getState().setLeiaSpeaking(true);
+			useAudioStore.getState().setLeiaSpeaking(true);
 		};
 
 		const onEnded = () => {
 			console.log("[Mock] Audio ended event");
-			store.getState().setLeiaSpeaking(false);
+			useAudioStore.getState().setLeiaSpeaking(false);
 			isPlayingRef.current = false;
 		};
 
 		const onError = (e: Event) => {
 			console.warn("[Mock] Audio error:", e);
-			store.getState().setLeiaSpeaking(false);
+			useAudioStore.getState().setLeiaSpeaking(false);
 			isPlayingRef.current = false;
 		};
 
@@ -424,10 +435,10 @@ export function useMockAudio(sessionId: string, enabled: boolean) {
 			audio.removeEventListener("error", onError);
 			cleanup();
 		};
-	}, [enabled, sessionId, startVAD, cleanup, applyOutputVolume]);
+	}, [enabled, startVAD, cleanup, applyOutputVolume]);
 
 	useEffect(() => {
-		const unsubscribe = store.subscribe((state) => {
+		const unsubscribe = useAudioStore.subscribe((state) => {
 			if (state.outputVolume !== outputVolumeRef.current) {
 				applyOutputVolume(state.outputVolume);
 			}
@@ -435,5 +446,5 @@ export function useMockAudio(sessionId: string, enabled: boolean) {
 		return () => {
 			unsubscribe();
 		};
-	}, [applyOutputVolume, store]);
+	}, [applyOutputVolume]);
 }

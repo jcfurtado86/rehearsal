@@ -65,9 +65,9 @@ export function Avatar({ position = [0, -3.5, 5], scale = 3 }: AvatarProps) {
 		scene.traverse((child) => {
 			if (child instanceof THREE.SkinnedMesh && child.morphTargetDictionary) {
 				meshes.push(child);
-				Object.keys(child.morphTargetDictionary).forEach((name) =>
-					morphTargetNames.add(name),
-				);
+				Object.keys(child.morphTargetDictionary).forEach((name) => {
+					morphTargetNames.add(name);
+				});
 			}
 		});
 		skinnedMeshesRef.current = meshes;

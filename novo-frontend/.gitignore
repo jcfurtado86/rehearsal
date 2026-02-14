@@ -8,3 +8,8 @@ count.txt
 .nitro
 .tanstack
 .wrangler
+.output
+public/**/*.wasm
+public/**/*.mjs
+public/**/*.onnx
+public/**/vad.worklet.bundle.min.js

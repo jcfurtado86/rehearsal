@@ -102,6 +102,10 @@ export const touchUtils = {
 
 	// Improve scroll experience on iOS
 	enableSmoothScroll: () => {
-		(document.documentElement.style as any).webkitOverflowScrolling = "touch";
+		(
+			document.documentElement.style as CSSStyleDeclaration & {
+				webkitOverflowScrolling?: string;
+			}
+		).webkitOverflowScrolling = "touch";
 	},
 };
