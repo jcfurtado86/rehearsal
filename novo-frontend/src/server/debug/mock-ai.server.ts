@@ -1,36 +1,7 @@
-import { simulateReadableStream, streamText } from "ai";
-import { MockLanguageModelV3 } from "ai/test";
-
 type ChatMessageInput = {
 	role: "user" | "assistant";
 	content: string;
 };
-
-const mockModel = new MockLanguageModelV3({
-	doGenerate: async () => ({
-		content: [
-			{
-				type: "text" as const,
-				text: "Olá! (modo debug) Esta é uma resposta simulada da LEIA para facilitar o desenvolvimento local sem chamar a API real.",
-			},
-		],
-		finishReason: { unified: "stop", raw: undefined },
-		usage: {
-			inputTokens: {
-				total: 10,
-				noCache: 10,
-				cacheRead: undefined,
-				cacheWrite: undefined,
-			},
-			outputTokens: {
-				total: 20,
-				text: 20,
-				reasoning: undefined,
-			},
-		},
-		warnings: [],
-	}),
-});
 
 function splitIntoChunks(text: string, size: number): string[] {
 	const chunks: string[] = [];
@@ -48,31 +19,23 @@ export async function createMockChatResponse(params: {
 	message: string;
 }) {
 	const { systemPrompt, history, message } = params;
+	void systemPrompt;
+	void history;
 
-	const result = streamText({
-		model: mockModel,
-		system: systemPrompt,
-		messages: [
-			...history.map((m) => ({
-				role: m.role,
-				content: m.content,
-			})),
-			{ role: "user" as const, content: message },
-		],
-	});
-
-	const fullText = await result.text;
-	const finalText =
-		fullText ||
-		`LEIA (debug): Recebi sua mensagem "${message}". Esta é uma resposta simulada apenas para desenvolvimento.`;
+	const finalText = `LEIA (debug): Recebi sua mensagem "${message}". Esta é uma resposta simulada apenas para desenvolvimento.`;
 
 	const encoder = new TextEncoder();
 	const textChunks = splitIntoChunks(finalText, 48);
 
-	const stream = simulateReadableStream<Uint8Array>({
-		initialDelayInMs: 200,
-		chunkDelayInMs: 120,
-		chunks: textChunks.map((chunk) => encoder.encode(chunk)),
+	const stream = new ReadableStream<Uint8Array>({
+		async start(controller) {
+			await new Promise((resolve) => setTimeout(resolve, 200));
+			for (const chunk of textChunks) {
+				controller.enqueue(encoder.encode(chunk));
+				await new Promise((resolve) => setTimeout(resolve, 120));
+			}
+			controller.close();
+		},
 	});
 
 	return {

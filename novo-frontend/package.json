@@ -13,8 +13,8 @@
     "verify": "biome format --write && npx tsc --noEmit && biome lint "
   },
   "dependencies": {
-    "@ai-sdk/openai": "^3.0.26",
     "@libsql/client": "^0.17.0",
+    "@openai/agents": "^0.4.10",
     "@radix-ui/react-slot": "^1.2.4",
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.5.0",
@@ -36,7 +36,6 @@
     "@tanstack/react-start": "^1.159.5",
     "@tanstack/router-plugin": "^1.132.0",
     "@tanstack/store": "^0.7.0",
-    "ai": "^6.0.78",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "dotenv": "^17.2.4",

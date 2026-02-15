@@ -370,32 +370,38 @@ export function useRealtimeConnection({
 		useAudioStore.getState().setMuted(false);
 	}, [onConnectionReset]);
 
-	const sendTextMessage = useCallback((text: string) => {
-		const chatState = useChatStore.getState();
-		if (
-			!chatState.isSessionReady ||
-			chatState.isInteractionLocked ||
-			!isConnectedRef.current ||
-			!dcRef.current ||
-			!text.trim()
-		)
-			return;
-		try {
-			dcRef.current.send(
-				JSON.stringify({
-					type: "conversation.item.create",
-					item: {
-						type: "message",
-						role: "user",
-						content: [{ type: "input_text", text }],
-					},
-				}),
-			);
-			dcRef.current.send(JSON.stringify({ type: "response.create" }));
-		} catch (e) {
-			console.error("[Audio] Send text failed:", e);
-		}
-	}, []);
+	const sendTextMessage = useCallback(
+		(text: string) => {
+			const chatState = useChatStore.getState();
+			if (
+				!chatState.isSessionReady ||
+				chatState.isInteractionLocked ||
+				!isConnectedRef.current ||
+				!dcRef.current ||
+				!text.trim()
+			)
+				return;
+			try {
+				// Text input bypasses audio transcription events, so persist it explicitly.
+				void saveTranscription(text.trim(), false);
+
+				dcRef.current.send(
+					JSON.stringify({
+						type: "conversation.item.create",
+						item: {
+							type: "message",
+							role: "user",
+							content: [{ type: "input_text", text }],
+						},
+					}),
+				);
+				dcRef.current.send(JSON.stringify({ type: "response.create" }));
+			} catch (e) {
+				console.error("[Audio] Send text failed:", e);
+			}
+		},
+		[saveTranscription],
+	);
 
 	const getOutboundMicTrack = useCallback(
 		() => outboundMicTrackRef.current,

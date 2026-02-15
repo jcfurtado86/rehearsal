@@ -1,13 +1,4 @@
-/**
- * Server-only OpenAI configuration.
- * This file should ONLY be imported inside server function handlers.
- */
-import { createOpenAI } from "@ai-sdk/openai";
-import { getServerEnv } from "@/config/env";
-
-export const openai = createOpenAI({
-	apiKey: getServerEnv().OPENAI_API_KEY,
-});
+import { Agent, run } from "@openai/agents";
 
 /**
  * Default LEIA system prompt (Portuguese).
@@ -26,3 +17,109 @@ Diretrizes:
  * Model to use for text chat completions.
  */
 export const CHAT_MODEL = "gpt-4o-mini";
+
+/**
+ * Defaults based on the official Realtime/Voice Agents guidance.
+ */
+export const REALTIME_MODEL = "gpt-realtime";
+export const REALTIME_TRANSCRIPTION_MODEL = "gpt-4o-mini-transcribe";
+
+/**
+ * Realtime Session configuration in SDK-style (camelCase).
+ * This mirrors the official Building Voice Agents docs.
+ */
+export function buildRealtimeSessionConfig(systemPrompt: string) {
+	return {
+		model: REALTIME_MODEL,
+		instructions: systemPrompt,
+		config: {
+			inputAudioFormat: "pcm16" as const,
+			outputAudioFormat: "pcm16" as const,
+			inputAudioTranscription: {
+				model: REALTIME_TRANSCRIPTION_MODEL,
+				language: "pt",
+			},
+			turnDetection: {
+				type: "semantic_vad" as const,
+				eagerness: "medium" as const,
+				createResponse: true,
+				interruptResponse: true,
+			},
+		},
+		providerData: {
+			audio: {
+				output: {
+					voice: "marin",
+				},
+			},
+		},
+	};
+}
+
+/**
+ * Converts SDK-style realtime config to the Realtime REST API session payload.
+ */
+export function toRealtimeApiSession(
+	realtimeConfig: ReturnType<typeof buildRealtimeSessionConfig>,
+) {
+	const { config } = realtimeConfig;
+
+	return {
+		type: "realtime" as const,
+		model: realtimeConfig.model,
+		instructions: realtimeConfig.instructions,
+		input_audio_format: config.inputAudioFormat,
+		output_audio_format: config.outputAudioFormat,
+		input_audio_transcription: config.inputAudioTranscription,
+		turn_detection: {
+			type: config.turnDetection.type,
+			eagerness: config.turnDetection.eagerness,
+			create_response: config.turnDetection.createResponse,
+			interrupt_response: config.turnDetection.interruptResponse,
+		},
+		audio: {
+			output: {
+				voice: realtimeConfig.providerData.audio.output.voice,
+			},
+		},
+	};
+}
+
+type ChatMessageInput = {
+	role: "user" | "assistant";
+	content: string;
+};
+
+export async function generateAssistantText(params: {
+	systemPrompt: string;
+	history: ChatMessageInput[];
+	message: string;
+}) {
+	const { systemPrompt, history, message } = params;
+
+	const agent = new Agent({
+		name: "LEIA Assistant",
+		instructions: systemPrompt,
+		model: CHAT_MODEL,
+	});
+
+	const serializedHistory = history
+		.map((item) =>
+			item.role === "user"
+				? `Usuário: ${item.content}`
+				: `Assistente: ${item.content}`,
+		)
+		.join("\n");
+	const composedInput = serializedHistory
+		? `${serializedHistory}\nUsuário: ${message}`
+		: `Usuário: ${message}`;
+
+	const result = await run(agent, composedInput);
+
+	const output =
+		typeof result.finalOutput === "string"
+			? result.finalOutput
+			: String(result.finalOutput ?? "");
+
+	return output.trim();
+}
