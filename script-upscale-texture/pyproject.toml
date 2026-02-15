@@ -1,0 +1,11 @@
+[project]
+name = "script-upscale-texture"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "bpy>=5.0.1",
+    "rich>=14.3.2",
+    "typer>=0.23.1",
+]
