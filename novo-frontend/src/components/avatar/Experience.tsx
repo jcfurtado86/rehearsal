@@ -11,7 +11,11 @@ export function Experience() {
 
 	// Get viewport dimensions at the z-position of the background plane
 	// This accounts for perspective camera distortion
-	const viewportAtZ = viewport.getCurrentViewport(camera, [0, 0, BACKGROUND_Z]) as {
+	const viewportAtZ = viewport.getCurrentViewport(camera, [
+		0,
+		0,
+		BACKGROUND_Z,
+	]) as {
 		width: number;
 		height: number;
 	};
@@ -26,8 +30,7 @@ export function Experience() {
 			  }
 			| undefined;
 
-		if (!image)
-			return { width: viewportAtZ.width, height: viewportAtZ.height };
+		if (!image) return { width: viewportAtZ.width, height: viewportAtZ.height };
 
 		const imageAspect = image.width / image.height;
 		const viewportAspect = viewportAtZ.width / viewportAtZ.height;

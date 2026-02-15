@@ -3,9 +3,10 @@
  * This file should ONLY be imported inside server function handlers.
  */
 import { createOpenAI } from "@ai-sdk/openai";
+import { getServerEnv } from "@/config/env";
 
 export const openai = createOpenAI({
-	apiKey: process.env.OPENAI_API_KEY,
+	apiKey: getServerEnv().OPENAI_API_KEY,
 });
 
 /**

@@ -1,4 +1,3 @@
-import type { MutableRefObject } from "react";
 import { useCallback, useRef } from "react";
 import {
 	getRealtimeToken,
@@ -8,13 +7,13 @@ import { useAudioStore } from "@/stores/audio-store";
 import { useChatStore } from "@/stores/chat-store";
 
 interface UseRealtimeConnectionOptions {
-	sessionIdRef: MutableRefObject<string>;
+	sessionIdRef: { current: string };
 	getCurrentInputStream: () => MediaStream | null;
 	onRemoteStream: (stream: MediaStream) => void;
 	onConnectionReset: () => void;
 	onLeiaSpeakingChange: (next: boolean) => void;
 	onLeiaGeneratingChange: (next: boolean) => void;
-	isGeneratingRef: MutableRefObject<boolean>;
+	isGeneratingRef: { current: boolean };
 	onOutboundTrackUpdated: () => void;
 }
 
@@ -36,7 +35,6 @@ export function useRealtimeConnection({
 	const isConnectedRef = useRef(false);
 	const isConnectingRef = useRef(false);
 	const dataChannelOpenRef = useRef(false);
-	const pendingConfigRef = useRef<Record<string, unknown> | null>(null);
 	const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	const setBootError = useCallback((message: string) => {
@@ -82,10 +80,27 @@ export function useRealtimeConnection({
 		[sessionIdRef],
 	);
 
+	const ensureMicSender = useCallback((pc: RTCPeerConnection) => {
+		if (micSenderRef.current) return;
+
+		const existingAudioTransceiver = pc
+			.getTransceivers()
+			.find((transceiver) => transceiver.receiver.track.kind === "audio");
+		if (existingAudioTransceiver) {
+			micSenderRef.current = existingAudioTransceiver.sender;
+			return;
+		}
+
+		const transceiver = pc.addTransceiver("audio", { direction: "sendrecv" });
+		micSenderRef.current = transceiver.sender;
+	}, []);
+
 	const syncMicTrackToPeer = useCallback(
 		(stream: MediaStream | null) => {
 			const pc = pcRef.current;
 			if (!pc) return;
+
+			ensureMicSender(pc);
 
 			const sourceTrack = stream?.getAudioTracks()?.[0] ?? null;
 			const track = sourceTrack ? sourceTrack.clone() : null;
@@ -114,7 +129,7 @@ export function useRealtimeConnection({
 			}
 			onOutboundTrackUpdated();
 		},
-		[onOutboundTrackUpdated],
+		[ensureMicSender, onOutboundTrackUpdated],
 	);
 
 	const handleMessage = useCallback(
@@ -125,47 +140,7 @@ export function useRealtimeConnection({
 
 				switch (evt.type) {
 					case "session.created":
-						console.log("[Audio] Session created, sending config...");
-						if (dcRef.current && pendingConfigRef.current) {
-							const cfg = pendingConfigRef.current as Record<string, unknown>;
-							const audio = cfg.audio as
-								| Record<string, Record<string, unknown>>
-								| undefined;
-							const inputCfg = audio?.input as
-								| Record<string, unknown>
-								| undefined;
-							const outputCfg = audio?.output as
-								| Record<string, unknown>
-								| undefined;
-							dcRef.current.send(
-								JSON.stringify({
-									type: "session.update",
-									session: {
-										type: "realtime",
-										model: (cfg.model as string) || "gpt-realtime",
-										instructions:
-											(cfg.instructions as string) ||
-											"Você é LEIA, assistente virtual.",
-										audio: {
-											input: {
-												transcription: { model: "whisper-1", language: "pt" },
-												turn_detection: inputCfg?.turn_detection || {
-													type: "server_vad",
-													threshold: 0.5,
-													prefix_padding_ms: 300,
-													silence_duration_ms: 500,
-												},
-											},
-											output: {
-												voice: (outputCfg?.voice as string) || "marin",
-											},
-										},
-									},
-								}),
-							);
-							pendingConfigRef.current = null;
-							console.log("[Audio] Session config sent");
-						}
+						console.log("[Audio] Session created");
 						break;
 
 					case "conversation.item.input_audio_transcription.completed":
@@ -280,15 +255,14 @@ export function useRealtimeConnection({
 
 		try {
 			console.log("[Audio] Connecting to Realtime API...");
-			const { clientSecret, sessionConfig } = await getRealtimeToken({
+			const { clientSecret } = await getRealtimeToken({
 				data: { sessionId: sessionIdRef.current },
 			});
 			if (!isConnectingRef.current) return;
 
-			pendingConfigRef.current = sessionConfig;
-
 			const pc = new RTCPeerConnection();
 			pcRef.current = pc;
+			ensureMicSender(pc);
 			syncMicTrackToPeer(getCurrentInputStream());
 
 			pc.ontrack = (e) => {
@@ -308,7 +282,7 @@ export function useRealtimeConnection({
 				console.error("[Audio] DC error:", e);
 			};
 
-			const offer = await pc.createOffer();
+			const offer = await pc.createOffer({ offerToReceiveAudio: true });
 			await pc.setLocalDescription(offer);
 			if (!isConnectingRef.current) return;
 
@@ -320,12 +294,17 @@ export function useRealtimeConnection({
 				},
 				body: offer.sdp,
 			});
-			if (!sdpRes.ok) throw new Error(`SDP error: ${sdpRes.status}`);
+			const sdpBody = await sdpRes.text();
+			if (!sdpRes.ok) {
+				throw new Error(
+					`SDP error ${sdpRes.status}: ${sdpBody || "sem detalhes"}`,
+				);
+			}
 			if (!isConnectingRef.current) return;
 
 			await pc.setRemoteDescription({
 				type: "answer",
-				sdp: await sdpRes.text(),
+				sdp: sdpBody,
 			});
 			await waitForDataChannelOpen(dc, 10000);
 			if (!isConnectingRef.current) return;
@@ -353,6 +332,7 @@ export function useRealtimeConnection({
 		handleMessage,
 		onRemoteStream,
 		sessionIdRef,
+		ensureMicSender,
 		setBootError,
 		syncMicTrackToPeer,
 		waitForDataChannelOpen,

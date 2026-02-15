@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { streamText } from "ai";
 import { eq } from "drizzle-orm";
 import { isDebugAIModeServer } from "@/config/debug";
+import { getServerEnv } from "@/config/env";
 import { CHAT_MODEL, DEFAULT_SYSTEM_PROMPT, openai } from "./ai.server";
 import { db } from "./db";
 import { messages, sessions } from "./db/schema";
@@ -194,7 +195,7 @@ export const getRealtimeToken = createServerFn({ method: "POST" })
 		const sessionConfig = {
 			session: {
 				type: "realtime" as const,
-				model: "gpt-realtime",
+				model: "gpt-realtime-mini",
 				instructions: systemPrompt,
 				audio: {
 					input: {
@@ -230,7 +231,7 @@ export const getRealtimeToken = createServerFn({ method: "POST" })
 			{
 				method: "POST",
 				headers: {
-					Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
+					Authorization: `Bearer ${getServerEnv().OPENAI_API_KEY}`,
 					"Content-Type": "application/json",
 				},
 				body: JSON.stringify(sessionConfig),

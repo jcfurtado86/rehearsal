@@ -1,4 +1,3 @@
-import type { MutableRefObject } from "react";
 import { useCallback, useEffect, useRef } from "react";
 import {
 	connectAudioToLipsync,
@@ -8,7 +7,7 @@ import {
 import { useAudioStore } from "@/stores/audio-store";
 
 interface UseRealtimePlaybackOptions {
-	isGeneratingRef: MutableRefObject<boolean>;
+	isGeneratingRef: { current: boolean };
 	onLeiaSpeakingChange: (next: boolean) => void;
 }
 

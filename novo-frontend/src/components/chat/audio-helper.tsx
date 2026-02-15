@@ -5,7 +5,7 @@ export function UseRealtimeAudioHelper({
 	audioElementRef,
 }: {
 	leiaAudioStream: MediaStream | null;
-	audioElementRef: React.MutableRefObject<HTMLAudioElement | null>;
+	audioElementRef: { current: HTMLAudioElement | null };
 }) {
 	// This helper component ensures the audio element is mounted and stream attached
 	const audioRef = useRef<HTMLAudioElement>(null);

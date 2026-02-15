@@ -15,7 +15,8 @@ export const AvatarPanel = memo(function AvatarPanel() {
 	const isInteractionLocked = useChatStore((s) => s.isInteractionLocked);
 
 	const isMicPipelineActive = !isMuted && isConnected;
-	const isVadActive = isMicPipelineActive && isUserSpeaking && !isInteractionLocked;
+	const isVadActive =
+		isMicPipelineActive && isUserSpeaking && !isInteractionLocked;
 
 	return (
 		<div className="relative flex h-full flex-col bg-secondary/30">

@@ -154,7 +154,9 @@ function ChatRoute() {
 										<span className="text-xs font-sans">{step.label}</span>
 										<span
 											className={`text-[11px] font-medium ${
-												step.ready ? "text-emerald-500" : "text-muted-foreground"
+												step.ready
+													? "text-emerald-500"
+													: "text-muted-foreground"
 											}`}
 										>
 											{step.ready ? "Pronto" : "Carregando"}
@@ -176,7 +178,8 @@ function ChatRoute() {
 								</div>
 							) : (
 								<p className="mt-5 text-xs text-muted-foreground">
-									Aguarde enquanto carregamos mensagens e inicializamos o avatar.
+									Aguarde enquanto carregamos mensagens e inicializamos o
+									avatar.
 								</p>
 							)}
 						</div>
