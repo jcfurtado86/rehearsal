@@ -23,12 +23,9 @@ export type ChatMessage = {
 
 // ─── Load or create session ─────────────────────────────────────────────
 
-console.log("OPENAPI KEY", getServerEnv().OPENAI_API_KEY)
-
 export const getOrCreateSession = createServerFn({ method: "POST" })
   .inputValidator((input: { sessionId: string }) => input)
   .handler(async ({ data }) => {
-    console.log("OPENAPI KEY", getServerEnv().OPENAI_API_KEY)
     try {
       const { sessionId } = data
 
