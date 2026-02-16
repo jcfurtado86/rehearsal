@@ -35,7 +35,7 @@ const SPEECH_VISEME_SEQUENCE: VisemeValue[] = [
   VISEMES.E,
 ]
 
-const modelPath = "/models/avatar1-realistic.glb"
+const modelPath = "/models/avatar2highquality-oc.glb"
 
 export function Avatar({ position = [0, -3.5, 5], scale = 3 }: AvatarProps) {
   const { scene } = useGLTF(modelPath)
