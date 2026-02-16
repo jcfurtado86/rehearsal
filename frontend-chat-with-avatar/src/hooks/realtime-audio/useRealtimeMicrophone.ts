@@ -25,6 +25,7 @@ export function useRealtimeMicrophone({
 	const lastFrameLogAtRef = useRef(0);
 	const isMutedRef = useRef(isMuted);
 	const isInteractionLockedRef = useRef(isInteractionLocked);
+	const pauseRef = useRef(vadPauseNoop);
 
 	const applyUserMicGate = useCallback(() => {
 		const track = getOutboundTrack();
@@ -46,7 +47,9 @@ export function useRealtimeMicrophone({
 	}, []);
 
 	const vad = useMicVAD({
-		startOnLoad: false,
+		// Avoid transient init races during route transitions by letting
+		// MicVAD fully initialize its internal audio instances on mount.
+		startOnLoad: true,
 		baseAssetPath: "/",
 		onnxWASMBasePath: "/",
 		positiveSpeechThreshold: 0.45,
@@ -139,6 +142,10 @@ export function useRealtimeMicrophone({
 	});
 
 	useEffect(() => {
+		pauseRef.current = vad.pause;
+	}, [vad.pause]);
+
+	useEffect(() => {
 		isMutedRef.current = isMuted;
 		isInteractionLockedRef.current = isInteractionLocked;
 		if (isMuted) {
@@ -150,7 +157,9 @@ export function useRealtimeMicrophone({
 	useEffect(() => {
 		if (!enabled) {
 			if (vad.listening) {
-				vad.pause();
+				void vad.pause().catch((err) => {
+					console.warn("[VAD] pause() failed while disabling:", err);
+				});
 			}
 			vadReadyRef.current = false;
 			resetSpeechState();
@@ -213,17 +222,21 @@ export function useRealtimeMicrophone({
 
 	useEffect(() => {
 		return () => {
-			vad.pause();
+			void pauseRef.current().catch((err) => {
+				console.warn("[VAD] pause() cleanup failed:", err);
+			});
 			console.log("[VAD] pause() cleanup");
 			vadReadyRef.current = false;
 			resetSpeechState();
 			useAudioStore.getState().setMicReady(false);
 			onInputStreamChanged(null);
 		};
-	}, [vad.pause, resetSpeechState, onInputStreamChanged]);
+	}, [resetSpeechState, onInputStreamChanged]);
 
 	return {
 		applyUserMicGate,
 		resetSpeechState,
 	};
 }
+
+async function vadPauseNoop() {}

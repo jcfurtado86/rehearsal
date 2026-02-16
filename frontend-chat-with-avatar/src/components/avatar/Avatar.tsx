@@ -1,221 +1,168 @@
-import { useAnimations, useFBX, useGLTF } from "@react-three/drei"
-import { useFrame } from "@react-three/fiber"
-import { useEffect, useRef, useState } from "react"
-import * as THREE from "three"
-import { getLipsyncManager, VISEMES, type VisemeValue } from "@/lib/lipsync"
-import { useAudioStore } from "@/stores/audio-store"
-import { useAvatarStore } from "@/stores/avatar-store"
+import { useAnimations, useFBX, useGLTF } from "@react-three/drei";
+import { useFrame } from "@react-three/fiber";
+import { useEffect, useMemo, useRef, useState } from "react";
+import * as THREE from "three";
+import { SkeletonUtils } from "three-stdlib";
+import { getLipsyncManager, VISEMES, type VisemeValue } from "@/lib/lipsync";
+import { useAvatarStore } from "@/stores/avatar-store";
 
 interface AvatarProps {
-  position?: [number, number, number]
-  scale?: number
+	position?: [number, number, number];
+	scale?: number;
 }
 
-/**
- * Set of vowel viseme strings — vowels get slower smoothing for
- * more natural mouth movement (matching the reference demo).
- */
-const VOWEL_VISEMES = new Set<VisemeValue>([VISEMES.aa, VISEMES.E, VISEMES.I, VISEMES.O, VISEMES.U])
+const modelPath = "/models/avatar2highquality-oc.glb";
+const VISEME_VALUES = Object.values(VISEMES) as VisemeValue[];
 
-/**
- * Viseme sequence for simulated speech animation (when no real audio data)
- */
-const SPEECH_VISEME_SEQUENCE: VisemeValue[] = [
-  VISEMES.sil,
-  VISEMES.aa,
-  VISEMES.O,
-  VISEMES.sil,
-  VISEMES.E,
-  VISEMES.I,
-  VISEMES.sil,
-  VISEMES.U,
-  VISEMES.aa,
-  VISEMES.sil,
-  VISEMES.O,
-  VISEMES.E,
-]
-
-const modelPath = "/models/avatar2highquality-oc.glb"
+type LipsyncRuntime = {
+	processAudio: () => void;
+	viseme?: unknown;
+	state?: unknown;
+};
 
 export function Avatar({ position = [0, -3.5, 5], scale = 3 }: AvatarProps) {
-  const { scene } = useGLTF(modelPath)
-  const { animations: idleAnimation } = useFBX("/animations/Idle.fbx")
-  const group = useRef<THREE.Group>(null)
-  const { actions } = useAnimations(idleAnimation, group)
-  const [isBlinking, setIsBlinking] = useState(false)
-  const skinnedMeshesRef = useRef<THREE.SkinnedMesh[]>([])
-  const visemeLogRef = useRef<VisemeValue | null>(null)
-  const visemeLogAtRef = useRef(0)
-  const managerReadyLoggedRef = useRef(false)
+	const { scene } = useGLTF(modelPath);
+	const { animations: idleRaw } = useFBX("/animations/Idle.fbx");
+	const { animations: standingGreetingRaw } = useFBX(
+		"/animations/StandingGreeting.fbx",
+	);
+	const model = useMemo(() => SkeletonUtils.clone(scene), [scene]);
+	const animationRootRef = useRef<THREE.Group>(null);
+	const [isBlinking, setIsBlinking] = useState(false);
+	const skinnedMeshesRef = useRef<THREE.SkinnedMesh[]>([]);
+	const clips = useMemo(() => {
+		const greetingClip = standingGreetingRaw[0]?.clone();
+		const idleClip = idleRaw[0]?.clone();
 
-  // For simulated speech animation (debug mode fallback)
-  const simulatedVisemeIndexRef = useRef(0)
-  const lastSimulatedVisemeTimeRef = useRef(0)
+		if (greetingClip) greetingClip.name = "StandingGreeting";
+		if (idleClip) idleClip.name = "Idle";
 
-  // Subscribe to audio store for speaking state
-  const isLeiaSpeaking = useAudioStore((s) => s.isLeiaSpeaking)
+		return [greetingClip, idleClip].filter(
+			(clip): clip is THREE.AnimationClip => Boolean(clip),
+		);
+	}, [standingGreetingRaw, idleRaw]);
+	const { actions } = useAnimations(clips, animationRootRef);
 
-  useEffect(() => {
-    const meshes: THREE.SkinnedMesh[] = []
-    const morphTargetNames = new Set<string>()
-    scene.traverse((child) => {
-      if (child instanceof THREE.SkinnedMesh && child.morphTargetDictionary) {
-        meshes.push(child)
-        Object.keys(child.morphTargetDictionary).forEach((name) => {
-          morphTargetNames.add(name)
-        })
-      }
-    })
-    skinnedMeshesRef.current = meshes
+	useEffect(() => {
+		return () => {
+			useAvatarStore.getState().setAvatarReady(false);
+		};
+	}, []);
 
-    const visemeTargets = Object.values(VISEMES)
-    const missingVisemes = visemeTargets.filter((target) => !morphTargetNames.has(target))
+	useEffect(() => {
+		const greetingAction = actions.StandingGreeting;
+		const idleAction = actions.Idle;
+		if (!greetingAction && !idleAction) return;
 
-    console.log("[Lipsync][Avatar] Morph target scan", {
-      meshCount: meshes.length,
-      totalMorphTargets: morphTargetNames.size,
-      missingVisemeCount: missingVisemes.length,
-      missingVisemes,
-    })
-  }, [scene])
+		useAvatarStore.getState().setAvatarReady(true);
+		let toIdleTimeout: ReturnType<typeof setTimeout> | null = null;
 
-  useEffect(() => {
-    const idleAction = actions.Idle || actions[Object.keys(actions)[0]]
-    if (idleAction) {
-      idleAction.reset().fadeIn(0.5).play()
-      // Mark avatar as ready once animation starts playing
-      useAvatarStore.getState().setAvatarReady(true)
-      console.log("[Avatar] Avatar ready and animation started")
-    }
-    return () => {
-      if (idleAction) {
-        idleAction.fadeOut(0.5)
-      }
-      useAvatarStore.getState().setAvatarReady(false)
-    }
-  }, [actions])
+		if (greetingAction) {
+			greetingAction.reset();
+			greetingAction.setLoop(THREE.LoopOnce, 1);
+			greetingAction.clampWhenFinished = true;
+			greetingAction.fadeIn(0.2).play();
 
-  useEffect(() => {
-    let blinkTimeout: ReturnType<typeof setTimeout>
-    const scheduleBlink = () => {
-      blinkTimeout = setTimeout(
-        () => {
-          setIsBlinking(true)
-          setTimeout(() => {
-            setIsBlinking(false)
-            scheduleBlink()
-          }, 200)
-        },
-        THREE.MathUtils.randInt(2000, 5000),
-      )
-    }
-    scheduleBlink()
-    return () => clearTimeout(blinkTimeout)
-  }, [])
+			const greetingDurationMs = greetingAction.getClip().duration * 1000;
+			toIdleTimeout = setTimeout(() => {
+				if (!idleAction) return;
+				idleAction.reset().fadeIn(0.3).play();
+				greetingAction.fadeOut(0.2);
+			}, greetingDurationMs);
+		} else if (idleAction) {
+			idleAction.reset().fadeIn(0.3).play();
+		}
 
-  const lerpMorphTarget = (target: string, value: number, speed: number) => {
-    skinnedMeshesRef.current.forEach((mesh) => {
-      const index = mesh.morphTargetDictionary?.[target]
-      if (index !== undefined && mesh.morphTargetInfluences) {
-        mesh.morphTargetInfluences[index] = THREE.MathUtils.lerp(
-          mesh.morphTargetInfluences[index],
-          value,
-          speed,
-        )
-      }
-    })
-  }
+		return () => {
+			if (toIdleTimeout) clearTimeout(toIdleTimeout);
+			greetingAction?.fadeOut(0.2);
+			idleAction?.fadeOut(0.2);
+		};
+	}, [actions]);
 
-  useFrame(() => {
-    // Blinking
-    lerpMorphTarget("eyeBlinkLeft", isBlinking ? 1 : 0, 0.5)
-    lerpMorphTarget("eyeBlinkRight", isBlinking ? 1 : 0, 0.5)
+	useEffect(() => {
+		const meshes: THREE.SkinnedMesh[] = [];
+		model.traverse((child) => {
+			if (child instanceof THREE.SkinnedMesh && child.morphTargetDictionary) {
+				meshes.push(child);
+			}
+		});
+		skinnedMeshesRef.current = meshes;
+	}, [model]);
 
-    // LIPSYNC
-    // getLipsyncManager() returns null on SSR or before the library loads.
-    // Once loaded and connectAudio() was called, processAudio() analyses
-    // the current audio buffer and updates the viseme.
-    const mgr = getLipsyncManager()
-    const now = performance.now()
+	useEffect(() => {
+		let blinkTimeout: ReturnType<typeof setTimeout> | null = null;
+		let blinkEndTimeout: ReturnType<typeof setTimeout> | null = null;
 
-    // Determine which viseme to use
-    let activeViseme: VisemeValue
+		const scheduleBlink = () => {
+			blinkTimeout = setTimeout(
+				() => {
+					setIsBlinking(true);
+					blinkEndTimeout = setTimeout(() => {
+						setIsBlinking(false);
+						scheduleBlink();
+					}, 200);
+				},
+				THREE.MathUtils.randInt(2000, 5000),
+			);
+		};
 
-    if (mgr) {
-      if (managerReadyLoggedRef.current) {
-        console.log("[Lipsync][Avatar] Lipsync manager became available")
-        managerReadyLoggedRef.current = false
-      }
+		scheduleBlink();
 
-      mgr.processAudio()
-      const lipsyncViseme = mgr.viseme as VisemeValue
-      const features = (mgr as { features?: { volume?: number; centroid?: number } }).features
+		return () => {
+			if (blinkTimeout) clearTimeout(blinkTimeout);
+			if (blinkEndTimeout) clearTimeout(blinkEndTimeout);
+		};
+	}, []);
 
-      // Check if lipsync is producing real data (not just silence)
-      const hasRealAudio =
-        lipsyncViseme !== VISEMES.sil || (features?.volume && features.volume > 0.01)
+	const lerpMorphTarget = (target: string, value: number, speed: number) => {
+		skinnedMeshesRef.current.forEach((mesh) => {
+			const index = mesh.morphTargetDictionary?.[target];
+			if (index === undefined || !mesh.morphTargetInfluences) return;
+			mesh.morphTargetInfluences[index] = THREE.MathUtils.lerp(
+				mesh.morphTargetInfluences[index],
+				value,
+				speed,
+			);
+		});
+	};
 
-      if (hasRealAudio) {
-        // Use real lipsync data
-        activeViseme = lipsyncViseme
+	useFrame(() => {
+		lerpMorphTarget("eyeBlinkLeft", isBlinking ? 1 : 0, 0.5);
+		lerpMorphTarget("eyeBlinkRight", isBlinking ? 1 : 0, 0.5);
 
-        if (visemeLogRef.current !== activeViseme && now - visemeLogAtRef.current > 120) {
-          visemeLogRef.current = activeViseme
-          visemeLogAtRef.current = now
-          console.log("[Lipsync][Avatar] Viseme changed", {
-            viseme: activeViseme,
-            volume: features?.volume ?? null,
-            centroid: features?.centroid ?? null,
-          })
-        }
-      } else if (isLeiaSpeaking) {
-        // Fallback: LEIA is speaking but lipsync not detecting audio
-        // Use simulated viseme sequence
-        if (now - lastSimulatedVisemeTimeRef.current > 100) {
-          simulatedVisemeIndexRef.current =
-            (simulatedVisemeIndexRef.current + 1) % SPEECH_VISEME_SEQUENCE.length
-          lastSimulatedVisemeTimeRef.current = now
-        }
-        activeViseme = SPEECH_VISEME_SEQUENCE[simulatedVisemeIndexRef.current]
-      } else {
-        activeViseme = VISEMES.sil
-      }
-    } else {
-      if (!managerReadyLoggedRef.current) {
-        console.log("[Lipsync][Avatar] Lipsync manager not ready yet")
-        managerReadyLoggedRef.current = true
-      }
+		const mgr = getLipsyncManager() as LipsyncRuntime | null;
+		if (mgr) {
+			mgr.processAudio();
+		}
 
-      // Fallback when lipsync manager isn't available
-      if (isLeiaSpeaking) {
-        if (now - lastSimulatedVisemeTimeRef.current > 100) {
-          simulatedVisemeIndexRef.current =
-            (simulatedVisemeIndexRef.current + 1) % SPEECH_VISEME_SEQUENCE.length
-          lastSimulatedVisemeTimeRef.current = now
-        }
-        activeViseme = SPEECH_VISEME_SEQUENCE[simulatedVisemeIndexRef.current]
-      } else {
-        activeViseme = VISEMES.sil
-      }
-    }
+		const rawViseme = mgr?.viseme;
+		const activeViseme: VisemeValue =
+			typeof rawViseme === "string" &&
+			VISEME_VALUES.includes(rawViseme as VisemeValue)
+				? (rawViseme as VisemeValue)
+				: VISEMES.sil;
+		const state = mgr?.state === "vowel" ? "vowel" : "consonant";
 
-    const isVowel = VOWEL_VISEMES.has(activeViseme)
+		lerpMorphTarget(activeViseme, 1, state === "vowel" ? 0.2 : 0.4);
+		for (const viseme of VISEME_VALUES) {
+			if (viseme === activeViseme) continue;
+			lerpMorphTarget(viseme, 0, state === "vowel" ? 0.1 : 0.2);
+		}
+	});
 
-    // Smoothing values from the reference demo
-    lerpMorphTarget(activeViseme, 1, isVowel ? 0.2 : 0.4)
-
-    Object.values(VISEMES).forEach((v) => {
-      if (v !== activeViseme) {
-        lerpMorphTarget(v, 0, isVowel ? 0.1 : 0.2)
-      }
-    })
-  })
-
-  return (
-    <group position={position} scale={scale} dispose={null} ref={group}>
-      <primitive object={scene} />
-    </group>
-  )
+	return (
+		<group
+			position={position}
+			scale={scale}
+			dispose={null}
+			ref={animationRootRef}
+		>
+			<primitive object={model} />
+		</group>
+	);
 }
 
-useGLTF.preload(modelPath)
+useGLTF.preload(modelPath);
+useFBX.preload("/animations/Idle.fbx");
+useFBX.preload("/animations/StandingGreeting.fbx");

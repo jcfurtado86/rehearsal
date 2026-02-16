@@ -1,0 +1,4 @@
+interface:
+  display_name: "TanStack App Workflow"
+  short_description: "Build and refactor TanStack Start apps"
+  default_prompt: "Use TanStack Start route loaders and server functions with clean data boundaries and minimal safe changes."

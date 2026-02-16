@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { AvatarPanel } from "@/components/chat/avatar-panel";
 import { ChatPanel } from "@/components/chat/chat-panel";
 import { TopBar } from "@/components/chat/top-bar";
@@ -8,107 +8,64 @@ import {
 	ResizablePanel,
 	ResizablePanelGroup,
 } from "@/components/ui/resizable";
-import { isDebugAIModeClient } from "@/config/debug";
 import { useRealtimeAudio } from "@/hooks/useRealtimeAudio";
+import { getOrCreateSession } from "@/server/chat.functions";
 import { useAudioStore } from "@/stores/audio-store";
 import { useAvatarStore } from "@/stores/avatar-store";
 import { useChatStore } from "@/stores/chat-store";
 
 export const Route = createFileRoute("/chat/$sessionId")({
+	loader: async ({ params }) => {
+		return getOrCreateSession({ data: { sessionId: params.sessionId } });
+	},
 	component: ChatRoute,
 });
 
 function ChatRoute() {
-	const { sessionId } = Route.useParams();
-	const MIN_LOADING_MS = 900;
-	const [bootCycle, setBootCycle] = useState(0);
-	const [minLoadingElapsed, setMinLoadingElapsed] = useState(false);
+	const sessionData = Route.useLoaderData();
 
-	// ── Initialize chat session (load from DB) ──
-	const loadSession = useChatStore((s) => s.loadSession);
+	const hydrateSession = useChatStore((s) => s.hydrateSession);
 	const isSessionReady = useChatStore((s) => s.isSessionReady);
-	const isSessionLoading = useChatStore((s) => s.isSessionLoading);
-	const sessionLoadError = useChatStore((s) => s.sessionLoadError);
-	const isAvatarReady = useAvatarStore((s) => s.isAvatarReady);
 	const isAudioPlayerReady = useAudioStore((s) => s.isAudioPlayerReady);
-	const resetReadiness = useAudioStore((s) => s.resetReadiness);
 
 	useEffect(() => {
-		loadSession(sessionId);
+		const state = useChatStore.getState();
+		if (state.sessionId === sessionData.sessionId && state.isSessionReady)
+			return;
+		hydrateSession(sessionData.sessionId, sessionData.messages);
+	}, [sessionData.sessionId, sessionData.messages, hydrateSession]);
+
+	useEffect(() => {
 		return () => {
 			// Reset store when leaving the route
 			useChatStore.getState().reset();
 			useAvatarStore.getState().reset();
 		};
-	}, [sessionId, loadSession]);
+	}, []);
 
-	// ── In debug mode, auto-start when avatar is ready; otherwise wait for session hydration ──
-	const isDebug = isDebugAIModeClient();
-	const audioEnabled = isDebug
-		? isSessionReady && isAvatarReady && isAudioPlayerReady
-		: isSessionReady && isAudioPlayerReady;
-	const hasBootError = Boolean(sessionLoadError);
-	const isBootReady = isSessionReady && isAvatarReady;
-	const isBootLoading = !hasBootError && (isSessionLoading || !isBootReady);
-	const shouldShowOverlay = hasBootError || isBootLoading || !minLoadingElapsed;
-	const isInteractionLocked = shouldShowOverlay;
-	const bootSteps = [
-		{ label: "Mensagens", ready: isSessionReady },
-		{ label: "Avatar 3D", ready: isAvatarReady },
-	];
-	const readyCount = bootSteps.filter((s) => s.ready).length;
-	const progressPercent = Math.round((readyCount / bootSteps.length) * 100);
-
-	useEffect(() => {
-		setMinLoadingElapsed(false);
-		const timer = window.setTimeout(() => {
-			if (sessionId && bootCycle >= 0) {
-				setMinLoadingElapsed(true);
-			}
-		}, MIN_LOADING_MS);
-		return () => {
-			window.clearTimeout(timer);
-		};
-	}, [sessionId, bootCycle]);
+	// ── Audio starts as soon as route loader data exists and audio player is ready ──
+	// This avoids SPA-navigation timing gaps before store hydration settles.
+	const hasSessionFromLoader = Boolean(sessionData.sessionId);
+	const audioEnabled = hasSessionFromLoader && isAudioPlayerReady;
 
 	// Log state changes for debugging
 	useEffect(() => {
 		console.log("[ChatRoute] State changed:", {
-			isDebug,
 			isSessionReady,
-			isSessionLoading,
-			isAvatarReady,
 			isAudioPlayerReady,
 			audioEnabled,
-			isBootLoading,
-			hasBootError,
 		});
-	}, [
-		isDebug,
-		isSessionReady,
-		isSessionLoading,
-		isAvatarReady,
-		isAudioPlayerReady,
-		audioEnabled,
-		isBootLoading,
-		hasBootError,
-	]);
+	}, [isSessionReady, isAudioPlayerReady, audioEnabled]);
 
 	// ── Initialize WebRTC audio (writes to audio store, zero re-renders) ──
-	useRealtimeAudio(sessionId, audioEnabled);
+	useRealtimeAudio(sessionData.sessionId, audioEnabled);
 
 	useEffect(() => {
-		useChatStore.getState().setInteractionLocked(isInteractionLocked);
+		useChatStore.getState().setInteractionLocked(!isSessionReady);
 		return () => {
 			useChatStore.getState().setInteractionLocked(true);
 		};
-	}, [isInteractionLocked]);
-
-	const retryBoot = () => {
-		setBootCycle((v) => v + 1);
-		resetReadiness();
-		loadSession(sessionId);
-	};
+	}, [isSessionReady]);
 
 	return (
 		<div className="relative h-dvh w-full overflow-hidden">
@@ -116,7 +73,10 @@ function ChatRoute() {
 				<TopBar />
 				<ResizablePanelGroup direction="horizontal" className="flex-1 min-h-0">
 					<ResizablePanel defaultSize={32} minSize={20} maxSize={45}>
-						<ChatPanel />
+						<ChatPanel
+							initialSessionId={sessionData.sessionId}
+							initialMessages={sessionData.messages}
+						/>
 					</ResizablePanel>
 					<ResizableHandle withHandle />
 					<ResizablePanel defaultSize={68} minSize={45}>
@@ -124,68 +84,6 @@ function ChatRoute() {
 					</ResizablePanel>
 				</ResizablePanelGroup>
 			</div>
-
-			{shouldShowOverlay && (
-				<div className="absolute inset-0 z-50 bg-[radial-gradient(circle_at_20%_10%,hsl(var(--primary)/0.28),transparent_35%),radial-gradient(circle_at_80%_85%,hsl(var(--primary)/0.18),transparent_35%),linear-gradient(135deg,hsl(var(--background)),hsl(var(--secondary)/0.45))]">
-					<div className="mx-auto flex h-full w-full max-w-4xl flex-col items-center justify-center px-6">
-						<div className="w-full max-w-xl rounded-2xl border border-border/60 bg-card/70 p-6 backdrop-blur-xl">
-							<div className="mb-4 flex items-center justify-between">
-								<h1 className="font-slab text-xl font-bold tracking-tight">
-									Inicializando sessão
-								</h1>
-								<span className="text-xs font-sans text-muted-foreground">
-									{progressPercent}%
-								</span>
-							</div>
-
-							<div className="mb-5 h-2 w-full overflow-hidden rounded-full bg-secondary/60">
-								<div
-									className="h-full rounded-full bg-primary transition-[width] duration-300 ease-out"
-									style={{ width: `${progressPercent}%` }}
-								/>
-							</div>
-
-							<div className="space-y-2">
-								{bootSteps.map((step) => (
-									<div
-										key={step.label}
-										className="flex items-center justify-between rounded-lg border border-border/50 bg-background/50 px-3 py-2"
-									>
-										<span className="text-xs font-sans">{step.label}</span>
-										<span
-											className={`text-[11px] font-medium ${
-												step.ready
-													? "text-emerald-500"
-													: "text-muted-foreground"
-											}`}
-										>
-											{step.ready ? "Pronto" : "Carregando"}
-										</span>
-									</div>
-								))}
-							</div>
-
-							{hasBootError ? (
-								<div className="mt-5 rounded-lg border border-red-500/30 bg-red-500/10 p-3">
-									<p className="text-xs text-red-300">{sessionLoadError}</p>
-									<button
-										type="button"
-										onClick={retryBoot}
-										className="mt-3 inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-xs font-medium text-primary-foreground hover:bg-primary/90"
-									>
-										Tentar novamente
-									</button>
-								</div>
-							) : (
-								<p className="mt-5 text-xs text-muted-foreground">
-									Aguarde enquanto carregamos mensagens e inicializamos o
-									avatar.
-								</p>
-							)}
-						</div>
-					</div>
-				</div>
-			)}
 		</div>
 	);
 }

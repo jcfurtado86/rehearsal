@@ -2,19 +2,31 @@ import { MessageSquare, Sparkles, Wifi, WifiOff } from "lucide-react";
 import { memo, useEffect, useRef } from "react";
 import { useAudioStore } from "@/stores/audio-store";
 import { useChatStore } from "@/stores/chat-store";
+import type { ChatMessage as ChatMessageModel } from "@/stores/chat-store";
 import { ChatInput } from "./chat-input";
 import { ChatMessage } from "./chat-message";
 import { TypingIndicator } from "./typing-indicator";
 
-export const ChatPanel = memo(function ChatPanel() {
+interface ChatPanelProps {
+	initialMessages?: ChatMessageModel[];
+	initialSessionId?: string;
+}
+
+export const ChatPanel = memo(function ChatPanel({
+	initialMessages = [],
+	initialSessionId,
+}: ChatPanelProps) {
 	const messages = useChatStore((s) => s.messages);
 	const isTyping = useChatStore((s) => s.isTyping);
 	const sessionId = useChatStore((s) => s.sessionId);
+	const isSessionReady = useChatStore((s) => s.isSessionReady);
 	const isConnected = useAudioStore((s) => s.isConnected);
 	const sendTextMessage = useAudioStore((s) => s.sendTextMessage);
 	const addRealtimeMessage = useChatStore((s) => s.addRealtimeMessage);
 	const isInteractionLocked = useChatStore((s) => s.isInteractionLocked);
-	const messageCount = messages.length;
+	const displayedMessages = isSessionReady ? messages : initialMessages;
+	const displaySessionId = sessionId ?? initialSessionId ?? null;
+	const messageCount = displayedMessages.length;
 
 	const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -53,7 +65,8 @@ export const ChatPanel = memo(function ChatPanel() {
 							Conversa
 						</h3>
 						<p className="font-sans text-[10px] text-muted-foreground">
-							Sessão {sessionId ? `#${sessionId.slice(0, 8)}` : ""}
+							Sessão{" "}
+							{displaySessionId ? `#${displaySessionId.slice(0, 8)}` : ""}
 						</p>
 					</div>
 				</div>
@@ -89,7 +102,7 @@ export const ChatPanel = memo(function ChatPanel() {
 							<div className="h-1 w-1 rounded-full bg-primary" />
 						</div>
 					</div>
-					{messages.map((msg) => (
+					{displayedMessages.map((msg) => (
 						<ChatMessage key={msg.id} message={msg} />
 					))}
 					{isTyping && <TypingIndicator />}

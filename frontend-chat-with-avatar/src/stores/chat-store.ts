@@ -19,6 +19,7 @@ interface ChatStore {
 	sessionLoadError: string | null;
 
 	// ── Actions (stable by default in Zustand) ──
+	hydrateSession: (sessionId: string, messages: ChatMessage[]) => void;
 	loadSession: (sessionId: string) => Promise<void>;
 	sendMessage: (content: string) => Promise<void>;
 	addRealtimeMessage: (
@@ -48,6 +49,16 @@ const initialState = {
 
 export const useChatStore = create<ChatStore>((set, get) => ({
 	...initialState,
+
+	hydrateSession: (sessionId: string, messages: ChatMessage[]) => {
+		set({
+			sessionId,
+			messages,
+			isSessionLoading: false,
+			isSessionReady: true,
+			sessionLoadError: null,
+		});
+	},
 
 	beginSessionHydration: (sessionId: string) => {
 		set({
@@ -83,8 +94,7 @@ export const useChatStore = create<ChatStore>((set, get) => ({
 		get().beginSessionHydration(sessionId);
 		try {
 			const result = await getOrCreateSession({ data: { sessionId } });
-			set({ sessionId: result.sessionId });
-			get().completeSessionHydration(result.messages);
+			get().hydrateSession(result.sessionId, result.messages);
 		} catch (error) {
 			console.error("Failed to load session:", error);
 			const message =
