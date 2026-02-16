@@ -2,6 +2,8 @@
 
 Upscale **Ready Player Me** `.glb` avatar textures using RealESRGAN, run entirely through Blender's headless Python pipeline.
 
+https://models.readyplayer.me/699271fb05b43df7aa7ce9b0.glb?quality=high&morphTargets=Oculus Visemes
+
 ## How it works
 
 ```
@@ -12,13 +14,13 @@ avatar.glb ──► Blender (import) ──► extract textures ──► upsca
 
 RPM avatars contain several PBR texture types. Applying AI upscaling to all of them blindly would **corrupt** the model:
 
-| Texture type | Content | Strategy |
-|---|---|---|
-| `baseColor` | sRGB colour | **RealESRGAN** (AI) ✔ |
-| `emissive` | sRGB colour | **RealESRGAN** (AI) ✔ |
-| `normal` | XYZ surface vectors encoded as RGB | **Lanczos** resize only |
+| Texture type        | Content                                            | Strategy                |
+| ------------------- | -------------------------------------------------- | ----------------------- |
+| `baseColor`         | sRGB colour                                        | **RealESRGAN** (AI) ✔   |
+| `emissive`          | sRGB colour                                        | **RealESRGAN** (AI) ✔   |
+| `normal`            | XYZ surface vectors encoded as RGB                 | **Lanczos** resize only |
 | `metallicRoughness` | Packed data (R=occlusion, G=roughness, B=metallic) | **Lanczos** resize only |
-| `occlusion` | Greyscale ambient occlusion | **Lanczos** resize only |
+| `occlusion`         | Greyscale ambient occlusion                        | **Lanczos** resize only |
 
 Normal and data maps must never be AI-upscaled because the model would hallucinate fake detail on what is actually numerical vector/scalar data, corrupting lighting and PBR shading.
 
@@ -78,12 +80,12 @@ python main.py models
 
 ## Available models
 
-| Model | Best for |
-|---|---|
-| `realesrgan-x4plus` ← **default** | Skin, face, photorealistic detail |
-| `realesrgan-x4plus-anime` | Toon/stylised avatars, clean edges |
-| `realesr-animevideov3` | Fastest, good general quality |
-| `realesrnet-x4plus` | Noisy or highly compressed source textures |
+| Model                             | Best for                                   |
+| --------------------------------- | ------------------------------------------ |
+| `realesrgan-x4plus` ← **default** | Skin, face, photorealistic detail          |
+| `realesrgan-x4plus-anime`         | Toon/stylised avatars, clean edges         |
+| `realesr-animevideov3`            | Fastest, good general quality              |
+| `realesrnet-x4plus`               | Noisy or highly compressed source textures |
 
 ---
 
@@ -123,9 +125,9 @@ rpm_enhance/
 
 ## Troubleshooting
 
-| Error | Cause | Fix |
-|---|---|---|
-| `TypeError: expected a string enum, not bool` | Old script using `export_materials=True` | Fixed in this version — use `export_image_format="AUTO"` |
-| `ERROR: Image "" not available` | Unnamed packed images (render layers etc.) | Fixed — these are now skipped gracefully |
-| `realesrgan-ncnn-vulkan: not found` | Binary not in PATH | `export PATH=$PATH:/path/to/realesrgan` |
-| Blender exits with code 1 | Import/export error | Run with `--verbose` to see full Blender output |
+| Error                                         | Cause                                      | Fix                                                      |
+| --------------------------------------------- | ------------------------------------------ | -------------------------------------------------------- |
+| `TypeError: expected a string enum, not bool` | Old script using `export_materials=True`   | Fixed in this version — use `export_image_format="AUTO"` |
+| `ERROR: Image "" not available`               | Unnamed packed images (render layers etc.) | Fixed — these are now skipped gracefully                 |
+| `realesrgan-ncnn-vulkan: not found`           | Binary not in PATH                         | `export PATH=$PATH:/path/to/realesrgan`                  |
+| Blender exits with code 1                     | Import/export error                        | Run with `--verbose` to see full Blender output          |
