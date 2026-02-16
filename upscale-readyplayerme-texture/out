@@ -1,55 +1,82 @@
-Input :  avatar1.glb
-Output:  enchanded-avatar1.glb
-Scale :  2×  Model: realesr-animevideov3
+  Input : avatar1.glb
+  Output: enchanded-avatar1.glb
+  Scale : 2×  Model: realesrgan-x4plus
+  Best photorealistic detail recovery. Ideal for skin and face textures.
+
+  Note: colour maps → RealESRGAN AI  |  normal/metallic/roughness → bpy resize
+
 ╭───────────────────────────────╮
 │ 🚀 Launching Blender Pipeline │
 ╰───────────────────────────────╯
-Blender runtime started
-Input: /home/dario/projetos/TCC-with-leia-backend/script-upscale-texture/avatar1.glb
-18:29:07 | INFO: Data are loaded, start creating Blender stuff
-18:29:07 | INFO: Blender create Mesh node EyeLeft
-18:29:07 | INFO: Blender create Mesh node EyeRight
-18:29:07 | INFO: Blender create Mesh node Wolf3D_Head
-18:29:07 | INFO: Blender create Mesh node Wolf3D_Teeth
-18:29:07 | INFO: Blender create Mesh node Wolf3D_Hair
-18:29:07 | INFO: Blender create Mesh node Wolf3D_Glasses
-18:29:08 | INFO: Blender create Mesh node Wolf3D_Body
-18:29:08 | INFO: Blender create Mesh node Wolf3D_Outfit_Bottom
-18:29:08 | INFO: Blender create Mesh node Wolf3D_Outfit_Footwear
-18:29:08 | INFO: Blender create Mesh node Wolf3D_Outfit_Top
-18:29:08 | INFO: glTF import finished in 0.35s
-Upscaled 13 textures, skipped 0 unnamed/empty images
-INFO Draco mesh compression is available, use library at /snap/blender/6898/5.0/scripts/addons_core/io_scene_gltf2/libextern_draco.so
-18:34:24 | INFO: Starting glTF 2.0 export
-18:34:24 | INFO: Extracting primitive: EyeLeft
-18:34:24 | INFO: Primitives created: 1
-18:34:24 | INFO: Extracting primitive: EyeRight
-18:34:24 | INFO: Primitives created: 1
-18:34:24 | INFO: Extracting primitive: Wolf3D_Body
-18:34:24 | INFO: Primitives created: 1
-18:34:24 | INFO: Extracting primitive: Wolf3D_Glasses
-18:34:24 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader 
-node tex image.
-18:34:24 | INFO: Primitives created: 1
-18:34:24 | INFO: Extracting primitive: Wolf3D_Hair
-18:34:24 | INFO: Primitives created: 1
-18:34:24 | INFO: Extracting primitive: Wolf3D_Head
-18:34:24 | INFO: Primitives created: 1
-18:34:24 | INFO: Extracting primitive: Wolf3D_Outfit_Bottom
-18:34:25 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader 
-node tex image.
-18:34:25 | INFO: Primitives created: 1
-18:34:25 | INFO: Extracting primitive: Wolf3D_Outfit_Footwear
-18:34:25 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader 
-node tex image.
-18:34:25 | INFO: Primitives created: 1
-18:34:25 | INFO: Extracting primitive: Wolf3D_Outfit_Top
-18:34:25 | INFO: Primitives created: 1
-18:34:25 | INFO: Extracting primitive: Wolf3D_Teeth
-18:34:25 | INFO: Primitives created: 1
-18:34:25 | INFO: Finished glTF 2.0 export in 1.5596601963043213 s
-Blender 5.0.1 (hash a3db93c5b259 built 2025-12-16 01:30:59)
-
-Export completed → /home/dario/projetos/TCC-with-leia-backend/script-upscale-texture/enchanded-avatar1.glb
-
-✔ Enhancement completed
+Macro 1/3 – Launching Blender subprocess
+Macro 2/3 – Streaming Blender output
+\[rpm-enhance] ── Ready Player Me texture upscaler ──────────────
+\[rpm-enhance] Input     : avatar1.glb
+\[rpm-enhance] Output    : enchanded-avatar1.glb
+\[rpm-enhance] Model     : realesrgan-x4plus  ×2
+\[rpm-enhance] ── Stage 1/4  Import GLB ─────────────────────────
+20:58:52 | INFO: Data are loaded, start creating Blender stuff
+20:58:52 | INFO: Blender create Mesh node EyeLeft
+20:58:52 | INFO: Blender create Mesh node EyeRight
+20:58:52 | INFO: Blender create Mesh node Wolf3D_Head
+20:58:52 | INFO: Blender create Mesh node Wolf3D_Teeth
+20:58:52 | INFO: Blender create Mesh node Wolf3D_Hair
+20:58:52 | INFO: Blender create Mesh node Wolf3D_Glasses
+20:58:52 | INFO: Blender create Mesh node Wolf3D_Body
+20:58:52 | INFO: Blender create Mesh node Wolf3D_Outfit_Bottom
+20:58:52 | INFO: Blender create Mesh node Wolf3D_Outfit_Footwear
+20:58:52 | INFO: Blender create Mesh node Wolf3D_Outfit_Top
+20:58:52 | INFO: glTF import finished in 0.27s
+\[rpm-enhance] Import done in 2.12s
+\[rpm-enhance] ── Stage 2/4  Extract textures ──────────────────
+\[rpm-enhance] Extracted 16 texture(s) in 0.01s
+\[rpm-enhance] ── Stage 3/4  Upscale textures ──────────────────
+\[rpm-enhance] Plan: 9 AI  +  7 bpy-resize  (16 total)
+  [AI ] baseColor  (BASE_COLOR)
+  [AI ] baseColor.001  (BASE_COLOR)
+  [AI ] baseColor.002  (BASE_COLOR)
+  [AI ] baseColor.003  (BASE_COLOR)
+  \[bpy] body-athletic-m-N  (NORMAL)
+  [AI ] glasses_id_17_D  (BASE_COLOR)
+  \[bpy] hair-01-N  (NORMAL)
+  [AI ] outfit-office-01-v2-m-bottom-D  (BASE_COLOR)
+  \[bpy] outfit-office-01-v2-m-bottom-N  (NORMAL)
+  \[bpy] outfit-office-01-v2-m-bottom-R  (METALLIC_ROUGHNESS)
+  [AI ] outfit-office-01-v2-m-footwear-D  (BASE_COLOR)
+  \[bpy] outfit-office-01-v2-m-footwear-N  (NORMAL)
+  \[bpy] outfit-office-01-v2-m-footwear-R  (METALLIC_ROUGHNESS)
+  [AI ] outfit-office-01-v2-m-top-D  (BASE_COLOR)
+  \[bpy] outfit-office-01-v2-m-top-N  (NORMAL)
+  [AI ] Wolf3D_Teeth  (BASE_COLOR)
+\[rpm-enhance] AI upscaling 9 texture(s) with realesrgan-x4plus ×2 …
+\[rpm-enhance] ── Macro 1/3  Launch RealESRGAN batch ─────────────
+\[rpm-enhance] ── Macro 2/3  Streaming RealESRGAN output ─────────
+  [0 llvmpipe (LLVM 20.1.2, 256 bits)]  queueC=0[1]  queueG=0[1]  queueT=0[1]
+  [0 llvmpipe (LLVM 20.1.2, 256 bits)]  bugsbn1=0  bugbilz=0  bugcopc=0  bugihfa=0
+  [0 llvmpipe (LLVM 20.1.2, 256 bits)]  fp16-p/s/a=1/1/1  int8-p/s/a=1/1/1
+  [0 llvmpipe (LLVM 20.1.2, 256 bits)]  subgroup=8  basic=1  vote=1  ballot=1  shuffle=1
+  0.00%
+  0.00%
+  0.00%
+  0.00%
+  0.00%
+  0.00%
+  25.00%
+  50.00%
+  75.00%
+  0.00%
+  2.78%
+  5.56%
+  8.33%
+  11.11%
+  13.89%
+  16.67%
+  19.44%
+  22.22%
+  25.00%
+  27.78%
+  30.56%
+  33.33%
+  36.11%
+  38.89%
+  41.67%
