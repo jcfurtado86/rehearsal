@@ -20,6 +20,6 @@ Thumbs.db
 *.swp
 *.swo
 *~
-
+.codex
 node_modules/
 .turbo
