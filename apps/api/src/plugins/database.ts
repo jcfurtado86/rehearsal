@@ -6,4 +6,7 @@ export default fp<FastifyPostgresRouteOptions>(async (fastify) => {
   await fastify.register(fastifyPostgres, {
     connectionString: fastify.config.DATABASE_URL,
   })
+}, {
+  name: '@fastify/postgres',
+  dependencies: ['@fastify/env']
 })
