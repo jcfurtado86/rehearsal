@@ -5,12 +5,14 @@ services:
     restart: always
     shm_size: 512 mb
     environment:
-      POSTGRES_PASSWORD: example
-      POSTGRES_USER: psql
-      POSTGRES_DB: psql
+      POSTGRES_PASSWORD: password
+      POSTGRES_USER: postgres
+      POSTGRES_DB: postgres
       PGDATA: /var/lib/postgresql/18/docker
     volumes:
       - db_data:/var/lib/postgresql
+    ports:
+      - 5432:5432
 
   adminer:
     image: adminer

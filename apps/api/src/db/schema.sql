@@ -1,12 +1,28 @@
+create table "user" ("id" text not null primary key, "name" text not null, "email" text not null unique, "emailVerified" boolean not null, "image" text, "createdAt" timestamptz default CURRENT_TIMESTAMP not null, "updatedAt" timestamptz default CURRENT_TIMESTAMP not null, "role" text not null, "banned" boolean, "banReason" text, "banExpires" timestamptz);
+
+create table "session" ("id" text not null primary key, "expiresAt" timestamptz not null, "token" text not null unique, "createdAt" timestamptz default CURRENT_TIMESTAMP not null, "updatedAt" timestamptz not null, "ipAddress" text, "userAgent" text, "userId" text not null references "user" ("id") on delete cascade, "impersonatedBy" text);
+
+create table "account" ("id" text not null primary key, "accountId" text not null, "providerId" text not null, "userId" text not null references "user" ("id") on delete cascade, "accessToken" text, "refreshToken" text, "idToken" text, "accessTokenExpiresAt" timestamptz, "refreshTokenExpiresAt" timestamptz, "scope" text, "password" text, "createdAt" timestamptz default CURRENT_TIMESTAMP not null, "updatedAt" timestamptz not null);
+
+create table "verification" ("id" text not null primary key, "identifier" text not null, "value" text not null, "expiresAt" timestamptz not null, "createdAt" timestamptz default CURRENT_TIMESTAMP not null, "updatedAt" timestamptz default CURRENT_TIMESTAMP not null);
+
+create index "session_userId_idx" on "session" ("userId");
+
+create index "account_userId_idx" on "account" ("userId");
+
+create index "verification_identifier_idx" on "verification" ("identifier");
+
+
 -- ============================================================
+-- schema_v3_domain.sql — Aplicação de Avatar de Voz
+-- Compatível com Better Auth
 -- PostgreSQL 18+ | pt_BR | snake_case | plural para tabelas
--- Ajustes v2:
--- - UUIDv7
--- - e-mail com unicidade case-insensitive via unique index em lower(email)
--- - checks de domínio
--- - estratégia de deleção consistente
--- - tabela própria para convites
--- - ordenação de chat mais estável
+--
+-- IMPORTANTE:
+-- - NÃO inclui as tabelas do Better Auth:
+--   "user", "session", "account", "verification"
+-- - Assume que a tabela "user" já existe com PK TEXT
+-- - Todas as referências de usuário apontam para "user"(id)
 -- ============================================================
 
 -- ------------------------------------------------------------
@@ -45,29 +61,6 @@ INSERT INTO papeis_mensagem (papel, descricao) VALUES
 ON CONFLICT (papel) DO NOTHING;
 
 -- ------------------------------------------------------------
--- USUARIOS
--- ------------------------------------------------------------
-
-CREATE TABLE usuarios (
-  id            UUID         PRIMARY KEY DEFAULT uuidv7(),
-  nome          VARCHAR(255) NOT NULL,
-  descricao     TEXT,
-  email         VARCHAR(320) NOT NULL,
-  senha_hash    TEXT         NOT NULL,
-  ativo         BOOLEAN      NOT NULL DEFAULT TRUE,
-  criado_em     TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
-  atualizado_em TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
-  CONSTRAINT chk_usuarios_nome_nao_vazio
-    CHECK (btrim(nome) <> ''),
-  CONSTRAINT chk_usuarios_email_nao_vazio
-    CHECK (btrim(email) <> '')
-);
-
--- Unicidade case-insensitive sem CITEXT
-CREATE UNIQUE INDEX uq_usuarios_email_lower
-  ON usuarios (lower(email));
-
--- ------------------------------------------------------------
 -- AVATARES
 -- ------------------------------------------------------------
 
@@ -86,11 +79,12 @@ CREATE TABLE avatares (
 
 -- ------------------------------------------------------------
 -- SALAS
+-- - dono_id referencia Better Auth: "user"(id)
 -- ------------------------------------------------------------
 
 CREATE TABLE salas (
   id                UUID         PRIMARY KEY DEFAULT uuidv7(),
-  dono_id           UUID         NOT NULL REFERENCES usuarios(id) ON DELETE RESTRICT,
+  dono_id           TEXT         NOT NULL REFERENCES "user"(id) ON DELETE RESTRICT,
   nome              VARCHAR(255) NOT NULL,
   duracao_minutos   INTEGER,
   ativo             BOOLEAN      NOT NULL DEFAULT TRUE,
@@ -124,12 +118,13 @@ CREATE TABLE salas_configuracoes (
 
 -- ------------------------------------------------------------
 -- SALAS_CONVITES
+-- - criado_por_id referencia Better Auth: "user"(id)
 -- ------------------------------------------------------------
 
 CREATE TABLE salas_convites (
   id              UUID         PRIMARY KEY DEFAULT uuidv7(),
   sala_id         UUID         NOT NULL REFERENCES salas(id) ON DELETE CASCADE,
-  criado_por_id   UUID         NOT NULL REFERENCES usuarios(id) ON DELETE RESTRICT,
+  criado_por_id   TEXT         NOT NULL REFERENCES "user"(id) ON DELETE RESTRICT,
   token_hash      TEXT         NOT NULL UNIQUE,
   descricao       VARCHAR(255),
   max_usos        INTEGER,
@@ -155,12 +150,13 @@ CREATE TABLE salas_convites (
 
 -- ------------------------------------------------------------
 -- SALAS_PARTICIPANTES
+-- - usuario_id referencia Better Auth: "user"(id)
 -- ------------------------------------------------------------
 
 CREATE TABLE salas_participantes (
   id              UUID         PRIMARY KEY DEFAULT uuidv7(),
   sala_id         UUID         NOT NULL REFERENCES salas(id) ON DELETE CASCADE,
-  usuario_id      UUID         NOT NULL REFERENCES usuarios(id) ON DELETE RESTRICT,
+  usuario_id      TEXT         NOT NULL REFERENCES "user"(id) ON DELETE RESTRICT,
   pontuacao_final NUMERIC(5,2),
   entrou_em       TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
   concluido_em    TIMESTAMPTZ,
@@ -214,12 +210,13 @@ CREATE TABLE atividades_submissoes (
 
 -- ------------------------------------------------------------
 -- MENSAGENS_CHAT
+-- - usuario_id referencia Better Auth: "user"(id)
 -- ------------------------------------------------------------
 
 CREATE TABLE mensagens_chat (
   id         UUID         PRIMARY KEY DEFAULT uuidv7(),
   sala_id    UUID         NOT NULL REFERENCES salas(id) ON DELETE CASCADE,
-  usuario_id UUID         REFERENCES usuarios(id) ON DELETE RESTRICT,
+  usuario_id TEXT         REFERENCES "user"(id) ON DELETE RESTRICT,
   avatar_id  UUID         REFERENCES avatares(id) ON DELETE RESTRICT,
   papel      TEXT         NOT NULL REFERENCES papeis_mensagem(papel),
   conteudo   TEXT         NOT NULL,
@@ -236,9 +233,6 @@ CREATE TABLE mensagens_chat (
 -- ============================================================
 -- INDEXES
 -- ============================================================
-
-CREATE INDEX idx_usuarios_ativo
-  ON usuarios(ativo);
 
 CREATE INDEX idx_salas_dono_id
   ON salas(dono_id);
@@ -299,10 +293,6 @@ BEGIN
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
-
-CREATE TRIGGER trg_usuarios_atualizado_em
-  BEFORE UPDATE ON usuarios
-  FOR EACH ROW EXECUTE FUNCTION fn_atualizar_timestamp();
 
 CREATE TRIGGER trg_avatares_atualizado_em
   BEFORE UPDATE ON avatares
