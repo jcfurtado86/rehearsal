@@ -1,7 +1,6 @@
 import fp from 'fastify-plugin'
 import { auth } from '../shared/auth';
-import { betterAuth } from 'better-auth/minimal';
-import { Pool } from 'pg';
+import { betterAuth } from 'better-auth';
 import { admin } from 'better-auth/plugins/admin';
 
 declare module 'fastify' {
@@ -34,6 +33,5 @@ export default fp(async (fastify) => {
   fastify.decorate('auth', auth)
 }, {
   name: 'auth',
-  // 4. Ensure @fastify/postgres and your env are ready first
-  dependencies: ['@fastify/postgres', 'env']
+  dependencies: ['@fastify/postgres', '@fastify/env']
 })

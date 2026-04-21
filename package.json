@@ -3,5 +3,8 @@
   "workspaces": [
     "apps/*",
     "packages/*"
-  ]
+  ],
+  "dependencies": {
+    "@fastify/swagger-ui": "^5.2.6"
+  }
 }

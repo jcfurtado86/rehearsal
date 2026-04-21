@@ -1,7 +1,7 @@
 import { type FastifyPluginAsync } from 'fastify'
 import { fromNodeHeaders } from "better-auth/node";
 
-const example: FastifyPluginAsync = async (fastify, opts): Promise<void> => {
+const auth: FastifyPluginAsync = async (fastify, opts): Promise<void> => {
   fastify.route({
     method: ["GET", "POST"],
     url: "/api/auth/*",
@@ -37,4 +37,4 @@ const example: FastifyPluginAsync = async (fastify, opts): Promise<void> => {
   });
 }
 
-export default example
+export default auth

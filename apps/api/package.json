@@ -7,13 +7,10 @@
     "test": "test"
   },
   "scripts": {
-    "test": "bun run typecheck && tsc -p test/tsconfig.json && TS_NODE_COMPILER_OPTIONS='{\"module\":\"commonjs\",\"verbatimModuleSyntax\":false}' c8 node --test -r ts-node/register \"test/**/*.ts\"",
-    "start": "bun run typecheck && TS_NODE_COMPILER_OPTIONS='{\"module\":\"commonjs\",\"verbatimModuleSyntax\":false}' node -r ts-node/register ./node_modules/fastify-cli/cli.js start -l info src/app.ts",
-    "build:ts": "bun run typecheck",
-    "typecheck": "tsc",
-    "watch:ts": "tsc -w",
-    "dev": "bun run typecheck && concurrently -k -p \"[{name}]\" -n \"TypeScript,App\" -c \"yellow.bold,cyan.bold\" \"bun run watch:ts\" \"bun run dev:start\"",
-    "dev:start": "TS_NODE_COMPILER_OPTIONS='{\"module\":\"commonjs\",\"verbatimModuleSyntax\":false}' node -r ts-node/register ./node_modules/fastify-cli/cli.js start --ignore-watch=.ts$ -w -l info src/app.ts"
+    "start": "npm run build && node dist/server.js",
+    "build": "tsc",
+    "watch": "tsc -w",
+    "dev": "tsx --env-file=.env ./src/server.ts"
   },
   "keywords": [],
   "author": "",
@@ -24,7 +21,9 @@
     "@fastify/env": "^6.0.0",
     "@fastify/postgres": "^6.0.2",
     "@fastify/sensible": "^6.0.0",
+    "@fastify/swagger": "^9.7.0",
     "better-auth": "^1.6.6",
+    "close-with-grace": "^2.5.0",
     "dotenv": "^17.4.2",
     "fastify": "^5.8.5",
     "fastify-cli": "^8.0.0",

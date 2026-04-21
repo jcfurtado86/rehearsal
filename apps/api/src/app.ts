@@ -2,6 +2,8 @@ import { join } from 'node:path'
 import AutoLoad from '@fastify/autoload'
 import type { AutoloadPluginOptions } from '@fastify/autoload'
 import type { FastifyPluginAsync, FastifyServerOptions } from 'fastify'
+import { EnvOptions } from './plugins/env'
+import FastifyEnv from '@fastify/env'
 
 export interface AppOptions extends FastifyServerOptions, Partial<AutoloadPluginOptions> {
 
@@ -15,6 +17,7 @@ const app: FastifyPluginAsync<AppOptions> = async (
   opts
 ): Promise<void> => {
   // Place here your custom code!
+  await fastify.register(FastifyEnv, EnvOptions)
 
   // Do not touch the following lines
 
@@ -27,12 +30,50 @@ const app: FastifyPluginAsync<AppOptions> = async (
     options: opts
   })
 
+  await fastify.register(require('@fastify/swagger'), {
+    openapi: {
+      info: {
+        title: 'Test swagger',
+        description: 'testing the fastify swagger api',
+        version: '0.1.0'
+      },
+      servers: [{
+        url: 'http://localhost'
+      }],
+      components: {
+        securitySchemes: {
+          apiKey: {
+            type: 'apiKey',
+            name: 'apiKey',
+            in: 'header'
+          }
+        }
+      }
+    },
+    exposeRoute: true
+  })
   // This loads all plugins defined in routes
   // define your routes in one of these
   // eslint-disable-next-line no-void
   void fastify.register(AutoLoad, {
     dir: join(__dirname, 'routes'),
     options: opts
+  })
+
+  await fastify.register(import('@fastify/swagger-ui'), {
+    routePrefix: '/documentation',
+    uiConfig: {
+      docExpansion: 'full',
+      deepLinking: false
+    },
+    uiHooks: {
+      onRequest: function (request, reply, next) { next() },
+      preHandler: function (request, reply, next) { next() }
+    },
+    staticCSP: true,
+    transformStaticCSP: (header) => header,
+    transformSpecification: (swaggerObject, request, reply) => { return swaggerObject },
+    transformSpecificationClone: true
   })
 }
 

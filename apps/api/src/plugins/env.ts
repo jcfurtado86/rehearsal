@@ -1,6 +1,5 @@
 import fp from 'fastify-plugin'
 import type { FastifyEnvOptions } from '@fastify/env'
-import fastifyEnv from '@fastify/env'
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -11,7 +10,7 @@ declare module 'fastify' {
   }
 }
 
-const schema = {
+export const envSchema = {
   type: 'object',
   required: ['DATABASE_URL', 'BETTER_AUTH_SECRET'],
   properties: {
@@ -24,12 +23,8 @@ const schema = {
   },
 }
 
-const options: FastifyEnvOptions = {
+export const EnvOptions: FastifyEnvOptions = {
   confKey: 'config',
-  schema,
+  schema: envSchema,
   dotenv: true,
 }
-
-export default fp<FastifyEnvOptions>(async (fastify) => {
-  await fastify.register(fastifyEnv, options)
-})
