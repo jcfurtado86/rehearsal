@@ -1,15 +1,17 @@
 import { createServerFn } from "@tanstack/react-start";
-import { eq } from "drizzle-orm";
 import { isDebugAIModeServer } from "@/config/debug";
 import { getServerEnv } from "@/config/env";
+import {
+	createSalaMensagem,
+	listSalaMensagens,
+	loadSalaBootstrap,
+} from "@/lib/backend-api";
 import {
 	buildRealtimeSessionConfig,
 	DEFAULT_SYSTEM_PROMPT,
 	generateAssistantText,
 	toRealtimeApiSession,
 } from "./ai.server";
-import { db } from "./db";
-import { messages, sessions } from "./db/schema";
 import { createMockChatResponse } from "./debug/mock-ai.server";
 
 // ─── Types (shared with client) ─────────────────────────────────────────
@@ -21,6 +23,12 @@ export type ChatMessage = {
 	createdAt: string;
 };
 
+export type ChatBootstrap = {
+	sala: Awaited<ReturnType<typeof loadSalaBootstrap>>["sala"];
+	configuracao: Awaited<ReturnType<typeof loadSalaBootstrap>>["configuracao"];
+	atividades: Awaited<ReturnType<typeof loadSalaBootstrap>>["atividades"];
+};
+
 // ─── Load or create session ─────────────────────────────────────────────
 
 export const getOrCreateSession = createServerFn({ method: "POST" })
@@ -28,38 +36,25 @@ export const getOrCreateSession = createServerFn({ method: "POST" })
 	.handler(async ({ data }) => {
 		try {
 			const { sessionId } = data;
+			const bootstrap = await loadSalaBootstrap(sessionId);
+			if (!bootstrap.sala) {
+				throw new Error(`Sala ${sessionId} not found in backend API`);
+			}
 
-			// Check if session exists
-			const existing = await db.query.sessions.findFirst({
-				where: eq(sessions.id, sessionId),
-			});
+			const msgs = await listSalaMensagens(sessionId);
 
-			if (existing) {
-				// Load existing messages
-				const msgs = await db.query.messages.findMany({
-					where: eq(messages.sessionId, sessionId),
-					orderBy: (messages, { asc }) => [asc(messages.createdAt)],
-				});
-
-				return {
-					sessionId,
-					messages: msgs.map((m) => ({
+			return {
+				sessionId,
+				bootstrap,
+				messages: msgs
+					.filter((m) => m.role === "user" || m.role === "assistant")
+					.map((m) => ({
 						id: m.id,
 						role: m.role as "user" | "assistant",
 						content: m.content,
-						createdAt: m.createdAt.toISOString(),
+						createdAt: m.createdAt,
 					})),
-				};
-			}
-
-			// Create new session
-			await db.insert(sessions).values({
-				id: sessionId,
-				createdAt: new Date(),
-				systemPrompt: DEFAULT_SYSTEM_PROMPT,
-			});
-
-			return { sessionId, messages: [] as ChatMessage[] };
+			};
 		} catch (error) {
 			console.error("[getOrCreateSession] Server error:", error);
 			throw error;
@@ -78,26 +73,15 @@ export const sendChatMessage = createServerFn({ method: "POST" })
 	)
 	.handler(async ({ data }) => {
 		const { sessionId, message, history } = data;
+		const bootstrap = await loadSalaBootstrap(sessionId);
+		if (!bootstrap.sala) throw new Error("Sala not found");
+		const systemPrompt =
+			bootstrap.configuracao?.promptSistema ?? DEFAULT_SYSTEM_PROMPT;
 
-		// Ensure session exists
-		const session = await db.query.sessions.findFirst({
-			where: eq(sessions.id, sessionId),
-		});
-
-		if (!session) {
-			throw new Error("Session not found");
-		}
-
-		const systemPrompt = session.systemPrompt || DEFAULT_SYSTEM_PROMPT;
-
-		// Save user message to DB
-		const userMsgId = `user-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-		await db.insert(messages).values({
-			id: userMsgId,
-			sessionId,
+		await createSalaMensagem(sessionId, {
 			role: "user",
 			content: message,
-			createdAt: new Date(),
+			userId: bootstrap.sala.donoId,
 		});
 
 		// ── Debug AI mode: short-circuit to mock implementation ──
@@ -108,13 +92,10 @@ export const sendChatMessage = createServerFn({ method: "POST" })
 				message,
 			});
 
-			const assistantMsgId = `asst-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-			await db.insert(messages).values({
-				id: assistantMsgId,
-				sessionId,
+			await createSalaMensagem(sessionId, {
 				role: "assistant",
 				content: fullText,
-				createdAt: new Date(),
+				avatarId: bootstrap.configuracao?.avatarId,
 			});
 
 			return new Response(stream, {
@@ -138,13 +119,10 @@ export const sendChatMessage = createServerFn({ method: "POST" })
 					controller.enqueue(encoder.encode(fullResponse));
 
 					// Save assistant response to DB after streaming completes
-					const assistantMsgId = `asst-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-					await db.insert(messages).values({
-						id: assistantMsgId,
-						sessionId,
+					await createSalaMensagem(sessionId, {
 						role: "assistant",
 						content: fullResponse,
-						createdAt: new Date(),
+						avatarId: bootstrap.configuracao?.avatarId,
 					});
 
 					controller.close();
@@ -169,17 +147,10 @@ export const getRealtimeToken = createServerFn({ method: "POST" })
 	.inputValidator((input: { sessionId: string }) => input)
 	.handler(async ({ data }) => {
 		const { sessionId } = data;
-
-		// Ensure session exists
-		const session = await db.query.sessions.findFirst({
-			where: eq(sessions.id, sessionId),
-		});
-
-		if (!session) {
-			throw new Error("Session not found");
-		}
-
-		const systemPrompt = session.systemPrompt || DEFAULT_SYSTEM_PROMPT;
+		const bootstrap = await loadSalaBootstrap(sessionId);
+		if (!bootstrap.sala) throw new Error("Sala not found");
+		const systemPrompt =
+			bootstrap.configuracao?.promptSistema ?? DEFAULT_SYSTEM_PROMPT;
 
 		// Realtime Session configuration aligned with official Voice Agents docs.
 		const realtimeSessionConfig = buildRealtimeSessionConfig(systemPrompt);
@@ -233,16 +204,15 @@ export const saveTranscription = createServerFn({ method: "POST" })
 	)
 	.handler(async ({ data }) => {
 		const { sessionId, transcript, isLeia } = data;
+		const bootstrap = await loadSalaBootstrap(sessionId);
+		if (!bootstrap.sala) throw new Error("Sala not found");
 
-		const msgId = `${isLeia ? "asst" : "user"}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-
-		await db.insert(messages).values({
-			id: msgId,
-			sessionId,
+		const saved = await createSalaMensagem(sessionId, {
 			role: isLeia ? "assistant" : "user",
 			content: transcript,
-			createdAt: new Date(),
+			userId: isLeia ? undefined : bootstrap.sala.donoId,
+			avatarId: isLeia ? bootstrap.configuracao?.avatarId : undefined,
 		});
 
-		return { messageId: msgId };
+		return { messageId: saved?.id ?? null };
 	});

@@ -3,6 +3,7 @@ import { memo, useEffect, useRef } from "react";
 import { useAudioStore } from "@/stores/audio-store";
 import { useChatStore } from "@/stores/chat-store";
 import type { ChatMessage as ChatMessageModel } from "@/stores/chat-store";
+import type { ChatBootstrap } from "@/server/chat.functions";
 import { ChatInput } from "./chat-input";
 import { ChatMessage } from "./chat-message";
 import { TypingIndicator } from "./typing-indicator";
@@ -10,11 +11,13 @@ import { TypingIndicator } from "./typing-indicator";
 interface ChatPanelProps {
 	initialMessages?: ChatMessageModel[];
 	initialSessionId?: string;
+	bootstrap?: ChatBootstrap;
 }
 
 export const ChatPanel = memo(function ChatPanel({
 	initialMessages = [],
 	initialSessionId,
+	bootstrap,
 }: ChatPanelProps) {
 	const messages = useChatStore((s) => s.messages);
 	const isTyping = useChatStore((s) => s.isTyping);
@@ -26,6 +29,7 @@ export const ChatPanel = memo(function ChatPanel({
 	const isInteractionLocked = useChatStore((s) => s.isInteractionLocked);
 	const displayedMessages = isSessionReady ? messages : initialMessages;
 	const displaySessionId = sessionId ?? initialSessionId ?? null;
+	const displaySalaName = bootstrap?.sala?.nome ?? null;
 	const messageCount = displayedMessages.length;
 
 	const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -62,10 +66,10 @@ export const ChatPanel = memo(function ChatPanel({
 					</div>
 					<div>
 						<h3 className="font-slab text-sm font-semibold text-foreground">
-							Conversa
+							{displaySalaName ?? "Conversa"}
 						</h3>
 						<p className="font-sans text-[10px] text-muted-foreground">
-							Sessão{" "}
+							{displaySalaName ? "Sala" : "Sessão"}{" "}
 							{displaySessionId ? `#${displaySessionId.slice(0, 8)}` : ""}
 						</p>
 					</div>

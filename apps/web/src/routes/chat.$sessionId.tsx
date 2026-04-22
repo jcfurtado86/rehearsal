@@ -36,6 +36,17 @@ function ChatRoute() {
 	}, [sessionData.sessionId, sessionData.messages, hydrateSession]);
 
 	useEffect(() => {
+		const sala = sessionData.bootstrap?.sala;
+		const atividades = sessionData.bootstrap?.atividades ?? [];
+		if (!sala) return;
+		const subtitle =
+			atividades.length > 0
+				? `${atividades.length} atividade(s) configurada(s)`
+				: "Sem atividades configuradas";
+		useAvatarStore.getState().setScenario(sala.nome, subtitle);
+	}, [sessionData.bootstrap]);
+
+	useEffect(() => {
 		return () => {
 			// Reset store when leaving the route
 			useChatStore.getState().reset();
@@ -76,6 +87,7 @@ function ChatRoute() {
 						<ChatPanel
 							initialSessionId={sessionData.sessionId}
 							initialMessages={sessionData.messages}
+							bootstrap={sessionData.bootstrap}
 						/>
 					</ResizablePanel>
 					<ResizableHandle withHandle />

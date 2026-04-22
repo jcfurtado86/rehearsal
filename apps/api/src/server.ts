@@ -60,7 +60,6 @@ async function init() {
 
   // Delay is the number of milliseconds for the graceful close to finish
   closeWithGrace(
-    { delay: process.env.FASTIFY_CLOSE_GRACE_DELAY ?? 500 },
     async ({ err }) => {
       if (err != null) {
         app.log.error(err)
@@ -74,7 +73,7 @@ async function init() {
 
   try {
     // Start listening.
-    await app.listen({ port: process.env.PORT ?? 3000 })
+    await app.listen({ port: process.env.PORT ? Number(process.env.PORT) : 3000 })
   } catch (err) {
     app.log.error(err)
     process.exit(1)
