@@ -4,7 +4,7 @@ import { betterAuth } from 'better-auth';
 import { admin } from 'better-auth/plugins/admin';
 
 declare module 'fastify' {
-  interface FastifyInstance {
+  export interface FastifyInstance {
     auth: typeof auth
   }
 }
