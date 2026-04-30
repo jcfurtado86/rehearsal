@@ -11,7 +11,9 @@ export default fp<SupportPluginOptions>(async (fastify, opts) => {
   await fastify.register(cors, {
     origin: true,
     credentials: true,
-    exposedHeaders: ['x-total-count']
+    exposedHeaders: ['x-total-count'],
+    // Defaults only allow GET,HEAD,POST — simple-rest / Refine uses PATCH + DELETE from the SPA.
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   })
 
   fastify.decorate('someSupport', function () {

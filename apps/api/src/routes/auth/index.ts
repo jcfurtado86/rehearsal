@@ -1,9 +1,12 @@
 import { type FastifyPluginAsync } from 'fastify'
 import { fromNodeHeaders } from "better-auth/node";
 
+/** Autoload skips folder prefix so these paths stay `/api/auth/...`. */
+export const prefixOverride = ''
+
 const auth: FastifyPluginAsync = async (fastify, opts): Promise<void> => {
   fastify.route({
-    method: ["GET", "POST"],
+    method: ["GET", "POST", "OPTIONS"],
     url: "/api/auth/*",
     async handler(request, reply) {
       try {
@@ -16,7 +19,11 @@ const auth: FastifyPluginAsync = async (fastify, opts): Promise<void> => {
         const req = new Request(url.toString(), {
           method: request.method,
           headers,
-          ...(request.body ? { body: JSON.stringify(request.body) } : {}),
+          ...(request.method === 'POST' && request.body !== undefined && request.body !== null
+            ? {
+                body: typeof request.body === 'string' ? request.body : JSON.stringify(request.body)
+              }
+            : {}),
         });
         // Process authentication request
         const response = await fastify.auth.handler(req);

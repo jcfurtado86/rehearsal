@@ -26,7 +26,23 @@ import {
   AtividadeList,
   AtividadeShow,
 } from "./pages/categories";
-import { SalaConfiguracaoEdit } from "./pages/sala-configuracao";
+import {
+  SalaConfiguracaoEdit,
+  SalaConfiguracaoList,
+  SalaConfiguracaoShow,
+} from "./pages/sala-configuracao";
+import {
+  MensagemCreate,
+  MensagemEdit,
+  MensagemList,
+  MensagemShow,
+} from "./pages/mensagens";
+import {
+  UsuarioCreate,
+  UsuarioEdit,
+  UsuarioList,
+  UsuarioShow,
+} from "./pages/usuarios";
 import { dataProvider } from "./providers/data";
 
 function App() {
@@ -63,7 +79,29 @@ function App() {
                 },
                 {
                   name: "sala_configuracao",
+                  list: "/configuracao",
                   edit: "/salas/:id/configuracao",
+                  show: "/configuracao/show/:id",
+                  meta: {
+                    canDelete: true,
+                  },
+                },
+                {
+                  name: "mensagens",
+                  list: "/mensagens",
+                  create: "/mensagens/create",
+                  edit: "/mensagens/edit/:id",
+                  show: "/mensagens/show/:id",
+                  meta: {
+                    canDelete: true,
+                  },
+                },
+                {
+                  name: "usuarios",
+                  list: "/usuarios",
+                  create: "/usuarios/create",
+                  edit: "/usuarios/edit/:id",
+                  show: "/usuarios/show/:id",
                   meta: {
                     canDelete: true,
                   },
@@ -99,10 +137,26 @@ function App() {
                     <Route path="edit/:id" element={<AtividadeEdit />} />
                     <Route path="show/:id" element={<AtividadeShow />} />
                   </Route>
+                  <Route path="/configuracao">
+                    <Route index element={<SalaConfiguracaoList />} />
+                    <Route path="show/:id" element={<SalaConfiguracaoShow />} />
+                  </Route>
                   <Route
                     path="/salas/:id/configuracao"
                     element={<SalaConfiguracaoEdit />}
                   />
+                  <Route path="/mensagens">
+                    <Route index element={<MensagemList />} />
+                    <Route path="create" element={<MensagemCreate />} />
+                    <Route path="edit/:id" element={<MensagemEdit />} />
+                    <Route path="show/:id" element={<MensagemShow />} />
+                  </Route>
+                  <Route path="/usuarios">
+                    <Route index element={<UsuarioList />} />
+                    <Route path="create" element={<UsuarioCreate />} />
+                    <Route path="edit/:id" element={<UsuarioEdit />} />
+                    <Route path="show/:id" element={<UsuarioShow />} />
+                  </Route>
                   <Route path="*" element={<ErrorComponent />} />
                 </Route>
               </Routes>
