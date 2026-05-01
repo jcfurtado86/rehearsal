@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import {
   Collapsible,
   CollapsibleContent,
@@ -20,6 +21,7 @@ import {
   SidebarTrigger as ShadcnSidebarTrigger,
   useSidebar as useShadcnSidebar,
 } from "@/components/ui/sidebar";
+import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import {
   useLink,
@@ -258,6 +260,15 @@ function SidebarHeader() {
         >
           {title.text}
         </h2>
+        <Badge
+          variant="outline"
+          className={cn("ml-1 h-6 border-primary/40 text-[10px] font-semibold", {
+            "opacity-0 pointer-events-none": !open,
+            "opacity-100": open,
+          })}
+        >
+          Talkora
+        </Badge>
       </div>
 
       <ShadcnSidebarTrigger
@@ -268,6 +279,7 @@ function SidebarHeader() {
           "pointer-events-none": !open && !isMobile,
         })}
       />
+      <Separator className="absolute bottom-0 left-0 w-full" />
     </ShadcnSidebarHeader>
   );
 }

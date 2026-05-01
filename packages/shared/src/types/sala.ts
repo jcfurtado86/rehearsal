@@ -1,23 +1,27 @@
-import type { JsonValue, ModoSala } from "./common";
+import { z } from "zod";
+import { JsonValueSchema, ModoSalaSchema } from "./common";
 
-export type Sala = {
-	id: string;
-	nome: string;
-	donoId: string;
-	duracaoMinutos: number | null;
-	ativo: boolean;
-	criadoEm: string;
-	atualizadoEm: string;
-};
+export const SalaSchema = z.object({
+	id: z.string(),
+	nome: z.string(),
+	donoId: z.string(),
+	duracaoMinutos: z.number().nullable(),
+	ativo: z.boolean(),
+	criadoEm: z.string(),
+	atualizadoEm: z.string(),
+});
 
-export type SalaConfiguracao = {
-	salaId: string;
-	avatarId: string;
-	promptSistema: string;
-	modo: ModoSala;
-	configExtra: JsonValue | null;
-	microfonePermitido: boolean;
-	pontuacaoHabilitada: boolean;
-	criadoEm?: string;
-	atualizadoEm?: string;
-};
+export const SalaConfiguracaoSchema = z.object({
+	salaId: z.string(),
+	avatarId: z.string(),
+	promptSistema: z.string(),
+	modo: ModoSalaSchema,
+	configExtra: JsonValueSchema.nullable(),
+	microfonePermitido: z.boolean(),
+	pontuacaoHabilitada: z.boolean(),
+	criadoEm: z.string().optional(),
+	atualizadoEm: z.string().optional(),
+});
+
+export type Sala = z.infer<typeof SalaSchema>;
+export type SalaConfiguracao = z.infer<typeof SalaConfiguracaoSchema>;

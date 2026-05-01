@@ -95,7 +95,7 @@ function getAudioTracksSummary(stream: MediaStream) {
 }
 
 /**
- * Connect LEIA output audio to lipsync.
+ * Connect Talkora output audio to lipsync.
  * Supports regular `audio.src` and `audio.srcObject` (MediaStream).
  */
 export function connectAudioToLipsync(audioEl: HTMLAudioElement): boolean {

@@ -46,7 +46,9 @@ function LoginPage() {
 
 			navigate({ to: "/" });
 		} catch (error) {
-			setAuthError(error instanceof Error ? error.message : "Falha ao realizar login.");
+			setAuthError(
+				error instanceof Error ? error.message : "Falha ao realizar login.",
+			);
 		} finally {
 			setIsSigningIn(false);
 		}
@@ -69,7 +71,10 @@ function LoginPage() {
 
 				<form onSubmit={handleSignIn} className="space-y-4">
 					<div>
-						<label htmlFor={emailInputId} className="block text-sm font-medium mb-2">
+						<label
+							htmlFor={emailInputId}
+							className="block text-sm font-medium mb-2"
+						>
 							Email
 						</label>
 						<input
@@ -118,7 +123,9 @@ function LoginPage() {
 							Seed
 						</button>
 					</div>
-					{authError ? <div className="text-xs text-red-500">{authError}</div> : null}
+					{authError ? (
+						<div className="text-xs text-red-500">{authError}</div>
+					) : null}
 				</form>
 			</div>
 		</div>

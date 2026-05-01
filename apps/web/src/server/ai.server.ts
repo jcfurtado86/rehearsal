@@ -1,10 +1,10 @@
 import { Agent, run } from "@openai/agents";
 
 /**
- * Default LEIA system prompt (Portuguese).
+ * Default Talkora system prompt (Portuguese).
  * Can be overridden per-session via the database.
  */
-export const DEFAULT_SYSTEM_PROMPT = `Você é a LEIA (Linguagem de Ensino com Inteligência Artificial), uma assistente virtual inteligente criada para ajudar estudantes universitários.
+export const DEFAULT_SYSTEM_PROMPT = `Você é a Talkora (Linguagem de Ensino com Inteligencia Artificial), uma assistente virtual inteligente criada para ajudar estudantes universitarios.
 
 Diretrizes:
 - Responda SEMPRE em Português Brasileiro
@@ -105,7 +105,7 @@ export async function generateAssistantText(params: {
 	const { systemPrompt, history, message } = params;
 
 	const agent = new Agent({
-		name: "LEIA Assistant",
+		name: "Talkora Assistant",
 		instructions: systemPrompt,
 		model: CHAT_MODEL,
 	});

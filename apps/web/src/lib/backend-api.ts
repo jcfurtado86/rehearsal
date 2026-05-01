@@ -21,7 +21,9 @@ export type BackendChatMessage = Mensagem;
 
 export const getBackendApiBaseUrl = (): string => {
 	if (typeof window === "undefined") {
-		return normalizeApiBase(process.env.VITE_APP_BACKEND ?? "http://localhost:3001");
+		return normalizeApiBase(
+			process.env.VITE_APP_BACKEND ?? "http://localhost:3001",
+		);
 	}
 
 	const env = getClientEnv();
@@ -45,7 +47,9 @@ export async function listSalas(): Promise<Sala[]> {
 }
 
 export async function listSalaMensagens(salaId: string): Promise<Mensagem[]> {
-	const response = await fetch(`${getBackendApiBaseUrl()}/salas/${salaId}/mensagens`);
+	const response = await fetch(
+		`${getBackendApiBaseUrl()}/salas/${salaId}/mensagens`,
+	);
 	if (!response.ok) return [];
 	return (await parseJsonSafe<Mensagem[]>(response)) ?? [];
 }
@@ -59,11 +63,14 @@ export async function createSalaMensagem(
 		avatarId?: string;
 	},
 ): Promise<Mensagem | null> {
-	const response = await fetch(`${getBackendApiBaseUrl()}/salas/${salaId}/mensagens`, {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify(input),
-	});
+	const response = await fetch(
+		`${getBackendApiBaseUrl()}/salas/${salaId}/mensagens`,
+		{
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify(input),
+		},
+	);
 	if (!response.ok) return null;
 	return await parseJsonSafe<Mensagem>(response);
 }
@@ -85,7 +92,9 @@ export async function getSalaConfiguracao(
 }
 
 export async function listSalaAtividades(salaId: string): Promise<Atividade[]> {
-	const response = await fetch(`${getBackendApiBaseUrl()}/salas/${salaId}/atividades`);
+	const response = await fetch(
+		`${getBackendApiBaseUrl()}/salas/${salaId}/atividades`,
+	);
 	if (!response.ok) return [];
 	return (await parseJsonSafe<Atividade[]>(response)) ?? [];
 }

@@ -35,7 +35,7 @@ export const TopBar = memo(function TopBar() {
 				</div>
 				<div className="flex items-center gap-1.5">
 					<h1 className="font-slab text-base font-bold tracking-tight text-foreground">
-						LEIA
+						Talkora
 					</h1>
 					<span className="font-sans text-[11px] font-medium tracking-widest text-muted-foreground uppercase">
 						Workbench

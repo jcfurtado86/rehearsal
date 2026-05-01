@@ -1,21 +1,25 @@
-import type { JsonValue, TipoAtividade } from "./common";
+import { z } from "zod";
+import { JsonValueSchema } from "./common";
 
-export type Atividade = {
-	id: string;
-	salaId: string;
-	titulo: string;
-	tipo: TipoAtividade | string;
-	ordem: number;
-	configAtividade: JsonValue;
-	criadoEm?: string;
-	atualizadoEm?: string;
-};
+export const AtividadeSchema = z.object({
+	id: z.string(),
+	salaId: z.string(),
+	titulo: z.string(),
+	tipo: z.string(),
+	ordem: z.number(),
+	configAtividade: JsonValueSchema,
+	criadoEm: z.string().optional(),
+	atualizadoEm: z.string().optional(),
+});
 
-export type Submissao = {
-	id: string;
-	atividadeId: string;
-	participanteId: string;
-	resposta: string;
-	pontuacao: number | null;
-	submetidoEm: string;
-};
+export const SubmissaoSchema = z.object({
+	id: z.string(),
+	atividadeId: z.string(),
+	participanteId: z.string(),
+	resposta: z.string(),
+	pontuacao: z.number().nullable(),
+	submetidoEm: z.string(),
+});
+
+export type Atividade = z.infer<typeof AtividadeSchema>;
+export type Submissao = z.infer<typeof SubmissaoSchema>;

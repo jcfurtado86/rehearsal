@@ -6,6 +6,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import {
@@ -22,6 +24,8 @@ export const Header = () => {
 };
 
 function DesktopHeader() {
+  const { title } = useRefineOptions();
+
   return (
     <header
       className={cn(
@@ -40,6 +44,17 @@ function DesktopHeader() {
         "z-40"
       )}
     >
+      <div className="mr-auto ml-4 flex items-center gap-3">
+        <div className="text-primary">{title.icon}</div>
+        <div className="flex flex-col">
+          <span className="text-sm font-semibold leading-none">{title.text}</span>
+          <span className="text-xs text-muted-foreground">Admin dashboard</span>
+        </div>
+        <Badge variant="secondary" className="ml-2">
+          Talkora
+        </Badge>
+      </div>
+      <Separator orientation="vertical" className="h-6" />
       <ThemeToggle />
       <UserDropdown />
     </header>
@@ -112,7 +127,12 @@ function MobileHeader() {
         </h2>
       </div>
 
-      <ThemeToggle className={cn("h-8", "w-8")} />
+      <div className="mr-1 flex items-center gap-2">
+        <Badge variant="secondary" className="px-2 py-0 text-[10px]">
+          Talkora
+        </Badge>
+        <ThemeToggle className={cn("h-8", "w-8")} />
+      </div>
     </header>
   );
 }

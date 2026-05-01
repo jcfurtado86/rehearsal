@@ -2,6 +2,7 @@
 
 import { Header } from "@/components/refine-ui/layout/header";
 import { ThemeProvider } from "@/components/refine-ui/theme/theme-provider";
+import { Card } from "@/components/ui/card";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import type { PropsWithChildren } from "react";
@@ -31,7 +32,9 @@ export function Layout({ children }: PropsWithChildren) {
               "lg:pt-6"
             )}
           >
-            {children}
+            <Card className="border-border/60 bg-card/85 px-4 py-5 shadow-sm backdrop-blur md:px-6 md:py-6">
+              {children}
+            </Card>
           </main>
         </SidebarInset>
       </SidebarProvider>

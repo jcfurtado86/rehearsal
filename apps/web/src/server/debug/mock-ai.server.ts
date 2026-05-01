@@ -22,7 +22,7 @@ export async function createMockChatResponse(params: {
 	void systemPrompt;
 	void history;
 
-	const finalText = `LEIA (debug): Recebi sua mensagem "${message}". Esta é uma resposta simulada apenas para desenvolvimento.`;
+	const finalText = `Talkora (debug): Recebi sua mensagem "${message}". Esta é uma resposta simulada apenas para desenvolvimento.`;
 
 	const encoder = new TextEncoder();
 	const textChunks = splitIntoChunks(finalText, 48);

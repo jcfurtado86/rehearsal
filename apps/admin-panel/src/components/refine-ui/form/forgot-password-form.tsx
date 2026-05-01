@@ -3,6 +3,7 @@
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -54,17 +55,13 @@ export const ForgotPasswordForm = () => {
           </div>
         )}
       </div>
+      <Badge variant="secondary" className="mt-4">
+        Talkora Admin
+      </Badge>
 
-      <Card className={cn("sm:w-[456px]", "p-12", "mt-6")}>
+      <Card className={cn("sm:w-[456px]", "border-border/70", "p-12", "mt-6", "shadow-sm")}>
         <CardHeader className={cn("px-0")}>
-          <CardTitle
-            className={cn(
-              "text-blue-600",
-              "dark:text-blue-400",
-              "text-3xl",
-              "font-semibold"
-            )}
-          >
+          <CardTitle className={cn("text-3xl", "font-semibold")}>
             Forgot password
           </CardTitle>
           <CardDescription
@@ -90,12 +87,7 @@ export const ForgotPasswordForm = () => {
                 />
                 <Button
                   type="submit"
-                  className={cn(
-                    "bg-blue-600",
-                    "hover:bg-blue-700",
-                    "text-white",
-                    "px-6"
-                  )}
+                  className={cn("px-6")}
                 >
                   Send
                 </Button>

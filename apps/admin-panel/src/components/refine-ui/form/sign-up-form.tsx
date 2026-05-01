@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { InputPassword } from "@/components/refine-ui/form/input-password";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -89,23 +90,19 @@ export const SignUpForm = () => {
           </div>
         )}
       </div>
+      <Badge variant="secondary" className="mt-4">
+        Talkora Admin
+      </Badge>
 
-      <Card className={cn("sm:w-[456px]", "p-12", "mt-6")}>
+      <Card className={cn("sm:w-[456px]", "border-border/70", "p-12", "mt-6", "shadow-sm")}>
         <CardHeader className={cn("px-0")}>
-          <CardTitle
-            className={cn(
-              "text-green-600",
-              "dark:text-green-400",
-              "text-3xl",
-              "font-semibold"
-            )}
-          >
+          <CardTitle className={cn("text-3xl", "font-semibold")}>
             Sign up
           </CardTitle>
           <CardDescription
             className={cn("text-muted-foreground", "font-medium")}
           >
-            Welcome to lorem ipsum dolor.
+            Create your Talkora admin account.
           </CardDescription>
         </CardHeader>
 
@@ -152,13 +149,7 @@ export const SignUpForm = () => {
             <Button
               type="submit"
               size="lg"
-              className={cn(
-                "w-full",
-                "mt-6",
-                "bg-green-600",
-                "hover:bg-green-700",
-                "text-white"
-              )}
+              className={cn("w-full", "mt-6")}
             >
               Sign up
             </Button>
@@ -227,12 +218,7 @@ export const SignUpForm = () => {
             </span>
             <Link
               to="/login"
-              className={cn(
-                "text-blue-600",
-                "dark:text-blue-400",
-                "font-semibold",
-                "underline"
-              )}
+              className={cn("text-primary", "font-semibold", "underline")}
             >
               Sign in
             </Link>

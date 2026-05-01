@@ -6,6 +6,7 @@ import { CircleHelp } from "lucide-react";
 
 import { InputPassword } from "@/components/refine-ui/form/input-password";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import {
   Card,
   CardContent,
@@ -74,23 +75,19 @@ export const SignInForm = () => {
           </div>
         )}
       </div>
+      <Badge variant="secondary" className="mt-4">
+        Talkora Admin
+      </Badge>
 
-      <Card className={cn("sm:w-[456px]", "p-12", "mt-6")}>
+      <Card className={cn("sm:w-[456px]", "border-border/70", "p-12", "mt-6", "shadow-sm")}>
         <CardHeader className={cn("px-0")}>
-          <CardTitle
-            className={cn(
-              "text-blue-600",
-              "dark:text-blue-400",
-              "text-3xl",
-              "font-semibold"
-            )}
-          >
+          <CardTitle className={cn("text-3xl", "font-semibold")}>
             Sign in
           </CardTitle>
           <CardDescription
             className={cn("text-muted-foreground", "font-medium")}
           >
-            Welcome back
+            Welcome back to Talkora
           </CardDescription>
         </CardHeader>
 
@@ -145,9 +142,7 @@ export const SignInForm = () => {
                   "flex",
                   "items-center",
                   "gap-2",
-                  "text-primary hover:underline",
-                  "text-blue-600",
-                  "dark:text-blue-400"
+                  "text-primary hover:underline"
                 )}
               >
                 <span>Forgot password</span>
@@ -225,12 +220,7 @@ export const SignInForm = () => {
             </span>
             <Link
               to="/register"
-              className={cn(
-                "text-green-600",
-                "dark:text-green-400",
-                "font-semibold",
-                "underline"
-              )}
+              className={cn("text-primary", "font-semibold", "underline")}
             >
               Sign up
             </Link>

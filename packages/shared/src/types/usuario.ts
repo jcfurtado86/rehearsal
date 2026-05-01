@@ -1,9 +1,12 @@
-import type { UserRole } from "./common";
+import { z } from "zod";
+import { UserRoleSchema } from "./common";
 
-export type Usuario = {
-	id: string;
-	email?: string;
-	name?: string;
-	role?: UserRole;
-	banned?: boolean | null;
-};
+export const UsuarioSchema = z.object({
+	id: z.string(),
+	email: z.string().optional(),
+	name: z.string().optional(),
+	role: UserRoleSchema.optional(),
+	banned: z.boolean().nullable().optional(),
+});
+
+export type Usuario = z.infer<typeof UsuarioSchema>;

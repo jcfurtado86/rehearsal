@@ -18,7 +18,7 @@ const MOCK_AUDIO_SOURCES = [
 const MOCK_RESPONSES = [
 	"Olá! Esta é uma resposta de teste do modo de debug. O sistema está funcionando corretamente.",
 	"Entendi sua mensagem. No modo offline, estou simulando respostas para facilitar o desenvolvimento.",
-	"Oi! Sou a LEIA em modo de desenvolvimento. As respostas são simuladas localmente.",
+	"Oi! Sou a Talkora em modo de desenvolvimento. As respostas são simuladas localmente.",
 	"Perfeito! O modo debug está ativo. Posso ajudar com testes de interface.",
 ];
 
@@ -38,7 +38,7 @@ export function useMockAudio(_sessionId: string, enabled: boolean) {
 	// To prevent re-triggering while playing
 	const isPlayingRef = useRef(false);
 
-	// Audio element ref for LEIA's voice
+	// Audio element ref for Talkora voice
 	const leiaAudioRef = useRef<HTMLAudioElement | null>(null);
 	const outputVolumeRef = useRef<number>(useAudioStore.getState().outputVolume);
 
@@ -393,7 +393,7 @@ export function useMockAudio(_sessionId: string, enabled: boolean) {
 			console.log("[Mock] Lipsync initialized");
 		});
 
-		// Create audio element for LEIA's voice
+		// Create audio element for Talkora voice
 		const audio = document.createElement("audio");
 		audio.style.display = "none";
 		audio.preload = "auto";

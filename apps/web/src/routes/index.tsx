@@ -158,9 +158,7 @@ function HomeComponent() {
 									}`}
 								>
 									<div className="font-medium text-sm">{sala.nome}</div>
-									<div className="text-xs text-muted-foreground">
-										{sala.id}
-									</div>
+									<div className="text-xs text-muted-foreground">{sala.id}</div>
 								</button>
 							))}
 						</div>

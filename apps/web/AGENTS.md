@@ -78,7 +78,7 @@ pnpm build
 ### Realtime Audio (WebRTC)
 
 - Central orchestration lives in `useRealtimeAudio.ts`.
-- Hidden `<audio>` element is the playback sink for LEIA voice.
+- Hidden `<audio>` element is the playback sink for Talkora voice.
 - If adding audio controls (volume/mute/output behavior), wire both:
   - Realtime hook (`useRealtimeAudio.ts`)
   - Debug hook (`use-mock-audio.ts`)
