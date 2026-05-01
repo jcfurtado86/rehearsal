@@ -3,10 +3,10 @@ import { Pool } from "pg";
 import { auth } from "../src/shared/auth";
 
 const DEFAULTS = {
-	userId: "seed-user-admin",
-	userName: "Seed Admin",
-	userEmail: "seed-admin@example.com",
-	userPassword: "Seed123456!",
+	userId: "default-user-admin",
+	userName: "Talkora Admin",
+	userEmail: "admin@talkora.local",
+	userPassword: "Admin123456!",
 	avatarName: "Leia Seed Avatar",
 	avatarModelName: "avatar2highquality-oc",
 	avatarDescription: "Avatar seeded for local development and web bootstrap.",

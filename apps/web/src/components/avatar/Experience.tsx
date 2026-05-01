@@ -55,7 +55,7 @@ export function Experience() {
 	return (
 		<>
 			<Avatar position={[0, -5, 5]} scale={3} />
-			<Environment preset="sunset" />
+			<Environment  preset="dawn" />
 			{/* Background plane positioned behind everything */}
 			<mesh position={[0, 0, BACKGROUND_Z]} renderOrder={-1000}>
 				<planeGeometry args={[planeDimensions.width, planeDimensions.height]} />
