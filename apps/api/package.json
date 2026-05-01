@@ -10,6 +10,7 @@
     "start": "npm run build && node dist/server.js",
     "build": "tsc",
     "watch": "tsc -w",
+    "check-types": "tsc --noEmit",
     "dev": "tsx --env-file=.env ./src/server.ts",
     "db:migrate": "tsx --env-file=.env ./src/db/migrate.ts",
     "db:seed": "tsx --env-file=.env ./scripts/seed.ts"
@@ -20,6 +21,7 @@
   "dependencies": {
     "@electric-sql/pglite": "^0.4.4",
     "@fastify/autoload": "^6.0.0",
+    "@talkora/shared": "workspace:*",
     "@fastify/cors": "^11.2.0",
     "@fastify/env": "^6.0.0",
     "@fastify/postgres": "^6.0.2",

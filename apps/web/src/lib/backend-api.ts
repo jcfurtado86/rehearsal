@@ -1,68 +1,31 @@
+import {
+	type Atividade,
+	type Mensagem,
+	normalizeApiBase,
+	type Sala,
+	type SalaConfiguracao,
+} from "@talkora/shared";
 import { getClientEnv } from "@/config/env";
 
-export type Sala = {
-	id: string;
-	nome: string;
-	donoId: string;
-	duracaoMinutos: number | null;
-	ativo: boolean;
-	criadoEm: string;
-	atualizadoEm: string;
-};
+export type {
+	Atividade,
+	ChatRole,
+	JsonValue,
+	Mensagem,
+	Sala,
+	SalaConfiguracao,
+} from "@talkora/shared";
 
-export type JsonValue =
-	| string
-	| number
-	| boolean
-	| null
-	| { [key: string]: JsonValue }
-	| JsonValue[];
-
-export type SalaConfiguracao = {
-	salaId: string;
-	avatarId: string;
-	promptSistema: string;
-	modo: "api" | "servidor_local";
-	configExtra: JsonValue | null;
-	microfonePermitido: boolean;
-	pontuacaoHabilitada: boolean;
-	criadoEm?: string;
-	atualizadoEm?: string;
-};
-
-export type Atividade = {
-	id: string;
-	salaId: string;
-	titulo: string;
-	tipo: string;
-	ordem: number;
-	configAtividade: JsonValue;
-	criadoEm?: string;
-	atualizadoEm?: string;
-};
-
-export type BackendChatMessage = {
-	id: string;
-	salaId: string;
-	role: "user" | "assistant" | "system";
-	content: string;
-	createdAt: string;
-	userId?: string | null;
-	avatarId?: string | null;
-};
-
-const normalizeApiBase = (rawBase: string): string => {
-	const normalized = rawBase.replace(/\/+$/, "");
-	return normalized.endsWith("/api") ? normalized : `${normalized}/api`;
-};
+/** @deprecated use `Mensagem` from `@talkora/shared` */
+export type BackendChatMessage = Mensagem;
 
 export const getBackendApiBaseUrl = (): string => {
 	if (typeof window === "undefined") {
-		return normalizeApiBase(process.env.VITE_APP_BACKEND ?? "http://localhost:3000");
+		return normalizeApiBase(process.env.VITE_APP_BACKEND ?? "http://localhost:3001");
 	}
 
 	const env = getClientEnv();
-	return normalizeApiBase(env.VITE_APP_BACKEND ?? "http://localhost:3000");
+	return normalizeApiBase(env.VITE_APP_BACKEND ?? "http://localhost:3001");
 };
 
 async function parseJsonSafe<T>(response: Response): Promise<T | null> {
@@ -81,12 +44,10 @@ export async function listSalas(): Promise<Sala[]> {
 	return (await parseJsonSafe<Sala[]>(response)) ?? [];
 }
 
-export async function listSalaMensagens(
-	salaId: string,
-): Promise<BackendChatMessage[]> {
+export async function listSalaMensagens(salaId: string): Promise<Mensagem[]> {
 	const response = await fetch(`${getBackendApiBaseUrl()}/salas/${salaId}/mensagens`);
 	if (!response.ok) return [];
-	return (await parseJsonSafe<BackendChatMessage[]>(response)) ?? [];
+	return (await parseJsonSafe<Mensagem[]>(response)) ?? [];
 }
 
 export async function createSalaMensagem(
@@ -97,14 +58,14 @@ export async function createSalaMensagem(
 		userId?: string;
 		avatarId?: string;
 	},
-): Promise<BackendChatMessage | null> {
+): Promise<Mensagem | null> {
 	const response = await fetch(`${getBackendApiBaseUrl()}/salas/${salaId}/mensagens`, {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify(input),
 	});
 	if (!response.ok) return null;
-	return await parseJsonSafe<BackendChatMessage>(response);
+	return await parseJsonSafe<Mensagem>(response);
 }
 
 export async function getSala(salaId: string): Promise<Sala | null> {

@@ -1,10 +1,20 @@
 {
+  "name": "talkora",
+  "private": true,
   "packageManager": "bun@1.2.0",
   "workspaces": [
     "apps/*",
     "packages/*"
   ],
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "check-types": "turbo run check-types"
+  },
   "dependencies": {
     "@fastify/swagger-ui": "^5.2.6"
+  },
+  "devDependencies": {
+    "turbo": "^2.9.6"
   }
 }

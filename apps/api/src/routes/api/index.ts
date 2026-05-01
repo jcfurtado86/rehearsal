@@ -1,8 +1,8 @@
+import type { ChatRole, Mensagem, MensagemInput } from '@talkora/shared'
 import type { FastifyInstance, FastifyPluginAsync } from 'fastify'
 
 type DbRow = Record<string, unknown>
 type FieldMap = Record<string, string>
-type ChatRole = 'user' | 'assistant' | 'system'
 
 type CrudResourceConfig = {
   resource: string
@@ -86,29 +86,21 @@ function fail(statusCode: number, message: string): never {
   throw e
 }
 
-const rowToMensagemApi = (row: DbRow) => ({
+const rowToMensagemApi = (row: DbRow): Mensagem => ({
   id: String(row.id),
   salaId: String(row.sala_id),
   role: toApiRole(row.papel),
   content: String(row.conteudo ?? ''),
-  createdAt: row.criado_em,
-  userId: row.usuario_id ?? null,
-  avatarId: row.avatar_id ?? null
+  createdAt: String(row.criado_em),
+  userId: (row.usuario_id ?? null) as string | null,
+  avatarId: (row.avatar_id ?? null) as string | null
 })
-
-type MensagemBody = {
-  role?: ChatRole
-  content?: string
-  userId?: string
-  avatarId?: string
-  salaId?: string
-}
 
 async function resolveMensagemActors(
   fastify: FastifyInstance,
   salaId: string,
   role: ChatRole,
-  payload: MensagemBody
+  payload: MensagemInput
 ): Promise<{ userId: string | null; avatarId: string | null }> {
   const salaResult = await fastify.pg.query<{ dono_id: string }>(
     'SELECT dono_id FROM salas WHERE id::text = $1',
@@ -144,7 +136,7 @@ async function resolveMensagemActors(
 async function insertMensagemRow(
   fastify: FastifyInstance,
   salaId: string,
-  payload: MensagemBody
+  payload: MensagemInput
 ): Promise<DbRow> {
   const role = payload.role ?? 'user'
   const content = payload.content?.trim()
@@ -430,7 +422,7 @@ const apiRoutes: FastifyPluginAsync = async (fastify) => {
   })
 
   fastify.post('/mensagens', async (request, reply) => {
-    const payload = (request.body ?? {}) as MensagemBody
+    const payload = (request.body ?? {}) as MensagemInput
     const salaId = typeof payload.salaId === 'string' ? payload.salaId.trim() : ''
     if (!salaId) return reply.code(400).send({ message: 'salaId is required' })
     try {
@@ -447,7 +439,7 @@ const apiRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.patch('/mensagens/:id', async (request, reply) => {
     const { id } = request.params as { id: string }
-    const body = (request.body ?? {}) as MensagemBody
+    const body = (request.body ?? {}) as MensagemInput
     const prev = await fastify.pg.query<DbRow>(
       `SELECT id, sala_id, usuario_id, avatar_id, papel, conteudo FROM mensagens_chat WHERE id::text = $1`,
       [id]
@@ -462,7 +454,7 @@ const apiRoutes: FastifyPluginAsync = async (fastify) => {
     else contentNext = String(row0.conteudo ?? '').trim()
     if (!contentNext) return reply.code(400).send({ message: 'content is required' })
 
-    const resolverPayload: MensagemBody = {
+    const resolverPayload: MensagemInput = {
       salaId: salaNext,
       role: roleNext,
       content: contentNext
@@ -696,7 +688,7 @@ const apiRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post('/salas/:salaId/mensagens', async (request, reply) => {
     const { salaId } = request.params as { salaId: string }
-    const payload = (request.body ?? {}) as MensagemBody
+    const payload = (request.body ?? {}) as MensagemInput
 
     try {
       const row = await insertMensagemRow(fastify, salaId, payload)

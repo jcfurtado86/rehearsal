@@ -18,7 +18,7 @@ const DEFAULTS = {
 } as const;
 
 async function ensureSeedCredentials() {
-	const host = new URL(process.env.BETTER_AUTH_URL ?? "http://localhost:3000").host;
+	const host = new URL(process.env.BETTER_AUTH_URL ?? "http://localhost:3001").host;
 	const headers = new Headers({ host });
 
 	try {

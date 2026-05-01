@@ -1,4 +1,5 @@
 import { useTable } from "@refinedev/react-table";
+import type { Usuario } from "@talkora/shared";
 import { createColumnHelper } from "@tanstack/react-table";
 import React from "react";
 
@@ -8,17 +9,9 @@ import { ShowButton } from "@/components/refine-ui/buttons/show";
 import { DataTable } from "@/components/refine-ui/data-table/data-table";
 import { ListView } from "@/components/refine-ui/views/list-view";
 
-type UsuarioRecord = {
-  id: string;
-  email?: string;
-  name?: string;
-  role?: string;
-  banned?: boolean | null;
-};
-
 export const UsuarioList = () => {
   const columns = React.useMemo(() => {
-    const columnHelper = createColumnHelper<UsuarioRecord>();
+    const columnHelper = createColumnHelper<Usuario>();
 
     return [
       columnHelper.accessor("id", {

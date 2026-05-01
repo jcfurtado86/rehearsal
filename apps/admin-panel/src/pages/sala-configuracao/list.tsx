@@ -1,4 +1,5 @@
 import { useTable } from "@refinedev/react-table";
+import type { SalaConfiguracao } from "@talkora/shared";
 import { createColumnHelper } from "@tanstack/react-table";
 import React from "react";
 
@@ -8,17 +9,9 @@ import { ShowButton } from "@/components/refine-ui/buttons/show";
 import { DataTable } from "@/components/refine-ui/data-table/data-table";
 import { ListView } from "@/components/refine-ui/views/list-view";
 
-type SalaConfigRow = {
-  id: string;
-  salaId: string;
-  avatarId: string;
-  modo: string;
-  criadoEm?: string;
-};
-
 export const SalaConfiguracaoList = () => {
   const columns = React.useMemo(() => {
-    const columnHelper = createColumnHelper<SalaConfigRow>();
+    const columnHelper = createColumnHelper<SalaConfiguracao>();
 
     return [
       columnHelper.accessor("salaId", {

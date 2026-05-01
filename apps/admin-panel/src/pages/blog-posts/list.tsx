@@ -1,4 +1,5 @@
 import { useTable } from "@refinedev/react-table";
+import type { Sala } from "@talkora/shared";
 import { createColumnHelper } from "@tanstack/react-table";
 import React from "react";
 import { Link } from "react-router";
@@ -10,15 +11,6 @@ import { DataTable } from "@/components/refine-ui/data-table/data-table";
 import { ListView } from "@/components/refine-ui/views/list-view";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-
-type Sala = {
-  id: string;
-  nome: string;
-  donoId: string;
-  duracaoMinutos: number | null;
-  ativo: boolean;
-  criadoEm: string;
-};
 
 export const SalaList = () => {
   const columns = React.useMemo(() => {

@@ -1,4 +1,5 @@
 import { useTable } from "@refinedev/react-table";
+import type { Mensagem } from "@talkora/shared";
 import { createColumnHelper } from "@tanstack/react-table";
 import React from "react";
 
@@ -7,14 +8,6 @@ import { EditButton } from "@/components/refine-ui/buttons/edit";
 import { ShowButton } from "@/components/refine-ui/buttons/show";
 import { DataTable } from "@/components/refine-ui/data-table/data-table";
 import { ListView } from "@/components/refine-ui/views/list-view";
-
-type Mensagem = {
-  id: string;
-  salaId: string;
-  role: string;
-  content: string;
-  createdAt?: string;
-};
 
 export const MensagemList = () => {
   const columns = React.useMemo(() => {
