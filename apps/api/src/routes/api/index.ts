@@ -13,6 +13,29 @@ type CrudResourceConfig = {
   defaultSortColumn: string
 }
 
+/** API ↔ DB mapping for `salas_configuracoes` (read + list responses). */
+const salaConfiguracaoApiFieldMap: FieldMap = {
+  salaId: 'sala_id',
+  avatarId: 'avatar_id',
+  promptSistema: 'prompt_sistema',
+  imagemFundo: 'imagem_fundo',
+  modo: 'modo',
+  configExtra: 'config_extra',
+  microfonePermitido: 'microfone_permitido',
+  pontuacaoHabilitada: 'pontuacao_habilitada'
+}
+
+/** Payload keys accepted on POST/PATCH `/salas/:id/configuracao`. */
+const salaConfiguracaoWriteFieldMap: FieldMap = {
+  avatarId: 'avatar_id',
+  promptSistema: 'prompt_sistema',
+  imagemFundo: 'imagem_fundo',
+  modo: 'modo',
+  configExtra: 'config_extra',
+  microfonePermitido: 'microfone_permitido',
+  pontuacaoHabilitada: 'pontuacao_habilitada'
+}
+
 const toInt = (value: unknown): number | undefined => {
   if (typeof value !== 'string') return undefined
   const parsed = Number.parseInt(value, 10)
@@ -161,24 +184,17 @@ const apiRoutes: FastifyPluginAsync = async (fastify) => {
         donoId: 'dono_id',
         nome: 'nome',
         duracaoMinutos: 'duracao_minutos',
+        pausada: 'pausada',
         ativo: 'ativo'
       },
-      sortableColumns: ['id', 'nome', 'duracao_minutos', 'ativo', 'criado_em', 'atualizado_em'],
+      sortableColumns: ['id', 'nome', 'duracao_minutos', 'pausada', 'ativo', 'criado_em', 'atualizado_em'],
       defaultSortColumn: 'criado_em'
     },
     {
       resource: 'configuracao',
       table: 'salas_configuracoes',
       idColumn: 'sala_id',
-      fieldMap: {
-        salaId: 'sala_id',
-        avatarId: 'avatar_id',
-        promptSistema: 'prompt_sistema',
-        modo: 'modo',
-        configExtra: 'config_extra',
-        microfonePermitido: 'microfone_permitido',
-        pontuacaoHabilitada: 'pontuacao_habilitada'
-      },
+      fieldMap: salaConfiguracaoApiFieldMap,
       sortableColumns: ['sala_id', 'avatar_id', 'modo', 'criado_em', 'atualizado_em'],
       defaultSortColumn: 'criado_em'
     },
@@ -552,29 +568,14 @@ const apiRoutes: FastifyPluginAsync = async (fastify) => {
     )
     if (result.rowCount === 0) return reply.code(404).send({ message: 'configuracao not found' })
 
-    return toApiRow(result.rows[0], {
-      salaId: 'sala_id',
-      avatarId: 'avatar_id',
-      promptSistema: 'prompt_sistema',
-      modo: 'modo',
-      configExtra: 'config_extra',
-      microfonePermitido: 'microfone_permitido',
-      pontuacaoHabilitada: 'pontuacao_habilitada'
-    })
+    return toApiRow(result.rows[0], salaConfiguracaoApiFieldMap)
   })
 
   // Upsert semantics on create endpoint.
   fastify.post('/salas/:salaId/configuracao', async (request, reply) => {
     const { salaId } = request.params as { salaId: string }
     const payload = (request.body ?? {}) as Record<string, unknown>
-    const mapped = toDbPayload(payload, {
-      avatarId: 'avatar_id',
-      promptSistema: 'prompt_sistema',
-      modo: 'modo',
-      configExtra: 'config_extra',
-      microfonePermitido: 'microfone_permitido',
-      pontuacaoHabilitada: 'pontuacao_habilitada'
-    })
+    const mapped = toDbPayload(payload, salaConfiguracaoWriteFieldMap)
     mapped.sala_id = salaId
 
     const columns = Object.keys(mapped)
@@ -595,28 +596,13 @@ const apiRoutes: FastifyPluginAsync = async (fastify) => {
       values
     )
 
-    return reply.code(201).send(toApiRow(result.rows[0], {
-      salaId: 'sala_id',
-      avatarId: 'avatar_id',
-      promptSistema: 'prompt_sistema',
-      modo: 'modo',
-      configExtra: 'config_extra',
-      microfonePermitido: 'microfone_permitido',
-      pontuacaoHabilitada: 'pontuacao_habilitada'
-    }))
+    return reply.code(201).send(toApiRow(result.rows[0], salaConfiguracaoApiFieldMap))
   })
 
   fastify.patch('/salas/:salaId/configuracao', async (request, reply) => {
     const { salaId } = request.params as { salaId: string }
     const payload = (request.body ?? {}) as Record<string, unknown>
-    const mapped = toDbPayload(payload, {
-      avatarId: 'avatar_id',
-      promptSistema: 'prompt_sistema',
-      modo: 'modo',
-      configExtra: 'config_extra',
-      microfonePermitido: 'microfone_permitido',
-      pontuacaoHabilitada: 'pontuacao_habilitada'
-    })
+    const mapped = toDbPayload(payload, salaConfiguracaoWriteFieldMap)
     const columns = Object.keys(mapped)
     if (columns.length === 0) {
       const unchanged = await fastify.pg.query<DbRow>(
@@ -624,15 +610,7 @@ const apiRoutes: FastifyPluginAsync = async (fastify) => {
         [salaId]
       )
       if (unchanged.rowCount === 0) return reply.code(404).send({ message: 'configuracao not found' })
-      return toApiRow(unchanged.rows[0], {
-        salaId: 'sala_id',
-        avatarId: 'avatar_id',
-        promptSistema: 'prompt_sistema',
-        modo: 'modo',
-        configExtra: 'config_extra',
-        microfonePermitido: 'microfone_permitido',
-        pontuacaoHabilitada: 'pontuacao_habilitada'
-      })
+      return toApiRow(unchanged.rows[0], salaConfiguracaoApiFieldMap)
     }
 
     const assignments = columns.map((column, idx) => `${quoteColumn(column)} = $${idx + 1}`).join(', ')
@@ -643,15 +621,7 @@ const apiRoutes: FastifyPluginAsync = async (fastify) => {
     )
     if (result.rowCount === 0) return reply.code(404).send({ message: 'configuracao not found' })
 
-    return toApiRow(result.rows[0], {
-      salaId: 'sala_id',
-      avatarId: 'avatar_id',
-      promptSistema: 'prompt_sistema',
-      modo: 'modo',
-      configExtra: 'config_extra',
-      microfonePermitido: 'microfone_permitido',
-      pontuacaoHabilitada: 'pontuacao_habilitada'
-    })
+    return toApiRow(result.rows[0], salaConfiguracaoApiFieldMap)
   })
 
   fastify.delete('/salas/:salaId/configuracao', async (request, reply) => {
@@ -662,15 +632,7 @@ const apiRoutes: FastifyPluginAsync = async (fastify) => {
     )
     if (result.rowCount === 0) return reply.code(404).send({ message: 'configuracao not found' })
 
-    return toApiRow(result.rows[0], {
-      salaId: 'sala_id',
-      avatarId: 'avatar_id',
-      promptSistema: 'prompt_sistema',
-      modo: 'modo',
-      configExtra: 'config_extra',
-      microfonePermitido: 'microfone_permitido',
-      pontuacaoHabilitada: 'pontuacao_habilitada'
-    })
+    return toApiRow(result.rows[0], salaConfiguracaoApiFieldMap)
   })
 
   fastify.get('/salas/:salaId/mensagens', async (request) => {

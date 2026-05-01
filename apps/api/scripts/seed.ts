@@ -65,6 +65,15 @@ async function main() {
 				[ownerUserId, DEFAULTS.userName, "admin"],
 			);
 
+			await client.query(
+				`INSERT INTO avatares (nome, nome_modelo, descricao)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (nome) DO UPDATE
+         SET nome_modelo = EXCLUDED.nome_modelo,
+             descricao = EXCLUDED.descricao`,
+				["Avatar 1 (alternativo)", "avatar1", "Modelo compacto para testes."],
+			);
+
 			const avatarResult = await client.query<{ id: string }>(
 				`INSERT INTO avatares (nome, nome_modelo, descricao)
          VALUES ($1, $2, $3)
@@ -84,12 +93,13 @@ async function main() {
 			}
 
 			await client.query(
-				`INSERT INTO salas (id, dono_id, nome, duracao_minutos, ativo)
-         VALUES ($1, $2, $3, $4, TRUE)
+				`INSERT INTO salas (id, dono_id, nome, duracao_minutos, pausada, ativo)
+         VALUES ($1, $2, $3, $4, FALSE, TRUE)
          ON CONFLICT (id) DO UPDATE
          SET dono_id = EXCLUDED.dono_id,
              nome = EXCLUDED.nome,
              duracao_minutos = EXCLUDED.duracao_minutos,
+             pausada = EXCLUDED.pausada,
              ativo = EXCLUDED.ativo`,
 				[
 					DEFAULTS.salaId,
@@ -101,11 +111,12 @@ async function main() {
 
 			await client.query(
 				`INSERT INTO salas_configuracoes
-            (sala_id, avatar_id, prompt_sistema, modo, config_extra, microfone_permitido, pontuacao_habilitada)
-         VALUES ($1, $2, $3, 'api', '{}'::jsonb, TRUE, FALSE)
+            (sala_id, avatar_id, prompt_sistema, imagem_fundo, modo, config_extra, microfone_permitido, pontuacao_habilitada)
+         VALUES ($1, $2, $3, '/bg2.png', 'api', '{}'::jsonb, TRUE, FALSE)
          ON CONFLICT (sala_id) DO UPDATE
          SET avatar_id = EXCLUDED.avatar_id,
              prompt_sistema = EXCLUDED.prompt_sistema,
+             imagem_fundo = EXCLUDED.imagem_fundo,
              modo = EXCLUDED.modo,
              config_extra = EXCLUDED.config_extra,
              microfone_permitido = EXCLUDED.microfone_permitido,
