@@ -46,7 +46,8 @@ CREATE TABLE tipos_atividade (
 );
 
 INSERT INTO tipos_atividade (tipo, descricao, condicoes) VALUES
-  ('texto_com_pergunta', 'Campo de texto livre com pergunta associada', NULL)
+  ('texto_com_pergunta', 'Campo de texto livre com pergunta associada', NULL),
+  ('multipla_escolha', 'Selecao de uma opcao entre alternativas configuradas', NULL)
 ON CONFLICT (tipo) DO NOTHING;
 
 CREATE TABLE papeis_mensagem (
@@ -200,12 +201,15 @@ CREATE TABLE atividades_submissoes (
   id              UUID         PRIMARY KEY DEFAULT uuidv7(),
   atividade_id    UUID         NOT NULL REFERENCES atividades(id) ON DELETE CASCADE,
   participante_id UUID         NOT NULL REFERENCES salas_participantes(id) ON DELETE CASCADE,
-  resposta        TEXT         NOT NULL,
+  resposta        JSONB        NOT NULL,
   pontuacao       NUMERIC(5,2),
+  feedback        JSONB,
   submetido_em    TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
   UNIQUE (atividade_id, participante_id),
-  CONSTRAINT chk_atividades_submissoes_resposta_nao_vazia
-    CHECK (btrim(resposta) <> ''),
+  CONSTRAINT chk_atividades_submissoes_resposta_objeto
+    CHECK (jsonb_typeof(resposta) = 'object'),
+  CONSTRAINT chk_atividades_submissoes_feedback_objeto
+    CHECK (feedback IS NULL OR jsonb_typeof(feedback) = 'object'),
   CONSTRAINT chk_atividades_submissoes_pontuacao_nao_negativa
     CHECK (pontuacao IS NULL OR pontuacao >= 0)
 );

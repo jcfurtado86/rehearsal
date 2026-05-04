@@ -13,6 +13,7 @@ import closeWithGrace from 'close-with-grace'
 
 // Import your application as a normal plugin.
 import serviceApp from './app'
+import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod'
 
 /**
  * Do not use NODE_ENV to determine what logger (or any env related feature) to use
@@ -47,13 +48,15 @@ const app = Fastify({
   },
   ajv: {
     customOptions: {
-      coerceTypes: 'array', // change type of data to match type keyword
+      coerceTypes: true, // change type of data to match type keyword
       removeAdditional: 'all' // Remove additional body properties
     }
   }
 })
 
 async function init() {
+  app.setValidatorCompiler(validatorCompiler)
+  app.setSerializerCompiler(serializerCompiler)
   // Register your application as a normal plugin.
   // fp must be used to override default error handler
   app.register(fp(serviceApp))

@@ -13,6 +13,19 @@ type CrudResourceConfig = {
   defaultSortColumn: string
 }
 
+type RespostaAtividadePayload =
+  | { tipo: 'texto'; valor: string }
+  | { tipo: 'opcao_unica'; opcaoId: string }
+
+type AvaliacaoConfig =
+  | { modo: 'sem_gabarito' }
+  | {
+      modo: 'com_gabarito'
+      gabarito?: unknown
+      feedbackCorreto?: string
+      feedbackIncorreto?: string
+    }
+
 /** API ↔ DB mapping for `salas_configuracoes` (read + list responses). */
 const salaConfiguracaoApiFieldMap: FieldMap = {
   salaId: 'sala_id',
@@ -119,6 +132,136 @@ const rowToMensagemApi = (row: DbRow): Mensagem => ({
   avatarId: (row.avatar_id ?? null) as string | null
 })
 
+const submissaoFieldMap: FieldMap = {
+  atividadeId: 'atividade_id',
+  participanteId: 'participante_id',
+  resposta: 'resposta',
+  pontuacao: 'pontuacao',
+  feedback: 'feedback',
+  submetidoEm: 'submetido_em'
+}
+
+function asObject(value: unknown): Record<string, unknown> {
+  if (value && typeof value === 'object' && !Array.isArray(value)) return value as Record<string, unknown>
+  return {}
+}
+
+function getAvaliacao(configAtividade: unknown): AvaliacaoConfig {
+  const cfg = asObject(configAtividade)
+  const avaliacao = asObject(cfg.avaliacao)
+  if (avaliacao.modo === 'com_gabarito') {
+    return {
+      modo: 'com_gabarito',
+      gabarito: avaliacao.gabarito,
+      feedbackCorreto: typeof avaliacao.feedbackCorreto === 'string' ? avaliacao.feedbackCorreto : undefined,
+      feedbackIncorreto: typeof avaliacao.feedbackIncorreto === 'string' ? avaliacao.feedbackIncorreto : undefined
+    }
+  }
+  return { modo: 'sem_gabarito' }
+}
+
+function validateResposta(tipoAtividade: unknown, configAtividade: unknown, resposta: unknown): RespostaAtividadePayload {
+  const value = asObject(resposta)
+  if (tipoAtividade === 'texto_com_pergunta') {
+    if (value.tipo !== 'texto' || typeof value.valor !== 'string' || value.valor.trim().length === 0) {
+      fail(400, 'resposta texto is required for texto_com_pergunta')
+    }
+    return { tipo: 'texto', valor: value.valor.trim() }
+  }
+
+  if (tipoAtividade === 'multipla_escolha') {
+    if (value.tipo !== 'opcao_unica' || typeof value.opcaoId !== 'string' || value.opcaoId.trim().length === 0) {
+      fail(400, 'opcaoId is required for multipla_escolha')
+    }
+    const cfg = asObject(configAtividade)
+    const opcoes = Array.isArray(cfg.opcoes) ? cfg.opcoes.map(asObject) : []
+    const opcaoId = value.opcaoId.trim()
+    if (!opcoes.some((opcao) => opcao.id === opcaoId)) fail(400, 'opcaoId is not configured for atividade')
+    return { tipo: 'opcao_unica', opcaoId }
+  }
+
+  fail(400, 'atividade tipo is not supported')
+}
+
+function evaluateResposta(
+  avaliacao: AvaliacaoConfig,
+  resposta: RespostaAtividadePayload
+): { pontuacao: number | null; feedback: Record<string, unknown> | null } {
+  if (avaliacao.modo !== 'com_gabarito') return { pontuacao: null, feedback: null }
+
+  let correta = false
+  if (resposta.tipo === 'opcao_unica') {
+    if (typeof avaliacao.gabarito === 'string') correta = resposta.opcaoId === avaliacao.gabarito
+    else {
+      const gabarito = asObject(avaliacao.gabarito)
+      correta = resposta.opcaoId === gabarito.opcaoId
+    }
+  } else {
+    const gabarito = asObject(avaliacao.gabarito)
+    correta = typeof gabarito.valor === 'string' && resposta.valor.trim().toLowerCase() === gabarito.valor.trim().toLowerCase()
+  }
+
+  const mensagem = correta ? avaliacao.feedbackCorreto : avaliacao.feedbackIncorreto
+  return {
+    pontuacao: correta ? 1 : 0,
+    feedback: mensagem ? { correta, mensagem } : { correta }
+  }
+}
+
+async function getSalaLifecycle(
+  fastify: FastifyInstance,
+  salaId: string
+): Promise<{ id: string; donoId: string; ativo: boolean; duracaoMinutos: number | null }> {
+  const salaResult = await fastify.pg.query<{ id: string; dono_id: string; ativo: boolean; duracao_minutos: number | null }>(
+    'SELECT id::text, dono_id, ativo, duracao_minutos FROM salas WHERE id::text = $1',
+    [salaId]
+  )
+  if (salaResult.rowCount === 0) fail(404, 'sala not found')
+  const sala = salaResult.rows[0]
+  if (!sala.ativo) fail(403, 'sala is not active')
+  return { id: sala.id, donoId: sala.dono_id, ativo: sala.ativo, duracaoMinutos: sala.duracao_minutos }
+}
+
+async function ensureSalaParticipante(
+  fastify: FastifyInstance,
+  salaId: string,
+  usuarioId: string
+): Promise<DbRow> {
+  const result = await fastify.pg.query<DbRow>(
+    `INSERT INTO salas_participantes (sala_id, usuario_id)
+     VALUES ($1::uuid, $2)
+     ON CONFLICT (sala_id, usuario_id) DO UPDATE SET usuario_id = EXCLUDED.usuario_id
+     RETURNING id, sala_id, usuario_id, pontuacao_final, entrou_em, concluido_em, atualizado_em`,
+    [salaId, usuarioId]
+  )
+  return result.rows[0]
+}
+
+function deadlineFromParticipante(participante: DbRow, duracaoMinutos: number | null): number | null {
+  if (duracaoMinutos == null) return null
+  const entrouEmMs = new Date(String(participante.entrou_em)).getTime()
+  if (Number.isNaN(entrouEmMs)) return null
+  return entrouEmMs + duracaoMinutos * 60 * 1000
+}
+
+async function assertSalaOpenForParticipante(
+  fastify: FastifyInstance,
+  participante: DbRow,
+  duracaoMinutos: number | null
+) {
+  if (participante.concluido_em) fail(403, 'sala interaction is finished')
+  const deadlineMs = deadlineFromParticipante(participante, duracaoMinutos)
+  if (deadlineMs != null && Date.now() >= deadlineMs) {
+    await fastify.pg.query(
+      `UPDATE salas_participantes
+       SET concluido_em = COALESCE(concluido_em, NOW())
+       WHERE id::text = $1`,
+      [String(participante.id)]
+    )
+    fail(403, 'sala interaction time has expired')
+  }
+}
+
 async function resolveMensagemActors(
   fastify: FastifyInstance,
   salaId: string,
@@ -131,12 +274,11 @@ async function resolveMensagemActors(
   )
   if (salaResult.rowCount === 0) fail(404, 'sala not found')
 
-  const salaOwnerId = salaResult.rows[0]?.dono_id
   let userId: string | null = null
   let avatarId: string | null = null
 
   if (role === 'user') {
-    userId = payload.userId ?? salaOwnerId ?? null
+    userId = payload.userId ?? null
     if (!userId) fail(400, 'userId is required for user messages')
   }
 
@@ -159,13 +301,21 @@ async function resolveMensagemActors(
 async function insertMensagemRow(
   fastify: FastifyInstance,
   salaId: string,
+  actorUserId: string,
   payload: MensagemInput
 ): Promise<DbRow> {
   const role = payload.role ?? 'user'
   const content = payload.content?.trim()
   if (!content) fail(400, 'content is required')
 
-  const actors = await resolveMensagemActors(fastify, salaId, role, payload)
+  const sala = await getSalaLifecycle(fastify, salaId)
+  const participante = await ensureSalaParticipante(fastify, salaId, actorUserId)
+  await assertSalaOpenForParticipante(fastify, participante, sala.duracaoMinutos)
+
+  const payloadForActors: MensagemInput = role === 'user'
+    ? { ...payload, userId: actorUserId }
+    : payload
+  const actors = await resolveMensagemActors(fastify, salaId, role, payloadForActors)
   const inserted = await fastify.pg.query<DbRow>(
     `INSERT INTO mensagens_chat (sala_id, usuario_id, avatar_id, papel, conteudo)
      VALUES ($1::uuid, $2, $3::uuid, $4, $5)
@@ -255,13 +405,7 @@ const apiRoutes: FastifyPluginAsync = async (fastify) => {
     {
       resource: 'submissoes',
       table: 'atividades_submissoes',
-      fieldMap: {
-        atividadeId: 'atividade_id',
-        participanteId: 'participante_id',
-        resposta: 'resposta',
-        pontuacao: 'pontuacao',
-        submetidoEm: 'submetido_em'
-      },
+      fieldMap: submissaoFieldMap,
       sortableColumns: ['id', 'atividade_id', 'participante_id', 'submetido_em', 'pontuacao'],
       defaultSortColumn: 'submetido_em'
     }
@@ -442,7 +586,7 @@ const apiRoutes: FastifyPluginAsync = async (fastify) => {
     const salaId = typeof payload.salaId === 'string' ? payload.salaId.trim() : ''
     if (!salaId) return reply.code(400).send({ message: 'salaId is required' })
     try {
-      const row = await insertMensagemRow(fastify, salaId, payload)
+      const row = await insertMensagemRow(fastify, salaId, request.actor.userId, payload)
       return reply.code(201).send(rowToMensagemApi(row))
     } catch (e) {
       if (e instanceof Error && 'statusCode' in e) {
@@ -559,6 +703,137 @@ const apiRoutes: FastifyPluginAsync = async (fastify) => {
     )
   })
 
+  fastify.post('/salas/:salaId/participantes', async (request, reply) => {
+    const { salaId } = request.params as { salaId: string }
+    try {
+      const sala = await getSalaLifecycle(fastify, salaId)
+      const participante = await ensureSalaParticipante(fastify, salaId, request.actor.userId)
+      const deadlineMs = deadlineFromParticipante(participante, sala.duracaoMinutos)
+      if (deadlineMs != null && Date.now() >= deadlineMs && !participante.concluido_em) {
+        await fastify.pg.query(
+          `UPDATE salas_participantes
+           SET concluido_em = COALESCE(concluido_em, NOW())
+           WHERE id::text = $1`,
+          [String(participante.id)]
+        )
+        participante.concluido_em = new Date().toISOString()
+      }
+
+      return reply.code(201).send({
+        ...toApiRow(participante, {
+          salaId: 'sala_id',
+          usuarioId: 'usuario_id',
+          pontuacaoFinal: 'pontuacao_final',
+          entrouEm: 'entrou_em',
+          concluidoEm: 'concluido_em'
+        }),
+        deadlineEm: deadlineMs == null ? null : new Date(deadlineMs).toISOString()
+      })
+    } catch (e) {
+      if (e instanceof Error && 'statusCode' in e) {
+        const err = e as Error & { statusCode: number }
+        return reply.code(err.statusCode).send({ message: err.message })
+      }
+      throw e
+    }
+  })
+
+  fastify.post('/salas/:salaId/participantes/concluir', async (request, reply) => {
+    const { salaId } = request.params as { salaId: string }
+    try {
+      await getSalaLifecycle(fastify, salaId)
+      const participante = await ensureSalaParticipante(fastify, salaId, request.actor.userId)
+      const result = await fastify.pg.query<DbRow>(
+        `UPDATE salas_participantes
+         SET concluido_em = COALESCE(concluido_em, NOW())
+         WHERE id::text = $1
+         RETURNING id, sala_id, usuario_id, pontuacao_final, entrou_em, concluido_em, atualizado_em`,
+        [String(participante.id)]
+      )
+      return reply.send(toApiRow(result.rows[0], {
+        salaId: 'sala_id',
+        usuarioId: 'usuario_id',
+        pontuacaoFinal: 'pontuacao_final',
+        entrouEm: 'entrou_em',
+        concluidoEm: 'concluido_em'
+      }))
+    } catch (e) {
+      if (e instanceof Error && 'statusCode' in e) {
+        const err = e as Error & { statusCode: number }
+        return reply.code(err.statusCode).send({ message: err.message })
+      }
+      throw e
+    }
+  })
+
+  fastify.get('/salas/:salaId/submissoes', async (request, reply) => {
+    const { salaId } = request.params as { salaId: string }
+    try {
+      await getSalaLifecycle(fastify, salaId)
+      const participante = await ensureSalaParticipante(fastify, salaId, request.actor.userId)
+      const result = await fastify.pg.query<DbRow>(
+        `SELECT s.*
+         FROM atividades_submissoes s
+         JOIN atividades a ON a.id = s.atividade_id
+         WHERE a.sala_id::text = $1 AND s.participante_id::text = $2
+         ORDER BY a.ordem ASC, s.submetido_em ASC`,
+        [salaId, String(participante.id)]
+      )
+      return result.rows.map((row) => toApiRow(row, submissaoFieldMap))
+    } catch (e) {
+      if (e instanceof Error && 'statusCode' in e) {
+        const err = e as Error & { statusCode: number }
+        return reply.code(err.statusCode).send({ message: err.message })
+      }
+      throw e
+    }
+  })
+
+  fastify.post('/salas/:salaId/submissoes', async (request, reply) => {
+    const { salaId } = request.params as { salaId: string }
+    const payload = (request.body ?? {}) as Record<string, unknown>
+    try {
+      const sala = await getSalaLifecycle(fastify, salaId)
+      const participante = await ensureSalaParticipante(fastify, salaId, request.actor.userId)
+      await assertSalaOpenForParticipante(fastify, participante, sala.duracaoMinutos)
+
+      const atividadeId = typeof payload.atividadeId === 'string' ? payload.atividadeId.trim() : ''
+      if (!atividadeId) fail(400, 'atividadeId is required')
+      const atividadeResult = await fastify.pg.query<DbRow>(
+        `SELECT id, sala_id, tipo, config_atividade
+         FROM atividades
+         WHERE id::text = $1 AND sala_id::text = $2`,
+        [atividadeId, salaId]
+      )
+      if (atividadeResult.rowCount === 0) fail(404, 'atividade not found in sala')
+
+      const atividade = atividadeResult.rows[0]
+      const resposta = validateResposta(atividade.tipo, atividade.config_atividade, payload.resposta)
+      const avaliacao = getAvaliacao(atividade.config_atividade)
+      const { pontuacao, feedback } = evaluateResposta(avaliacao, resposta)
+
+      const result = await fastify.pg.query<DbRow>(
+        `INSERT INTO atividades_submissoes (atividade_id, participante_id, resposta, pontuacao, feedback, submetido_em)
+         VALUES ($1::uuid, $2::uuid, $3::jsonb, $4, $5::jsonb, NOW())
+         ON CONFLICT (atividade_id, participante_id) DO UPDATE
+         SET resposta = EXCLUDED.resposta,
+             pontuacao = EXCLUDED.pontuacao,
+             feedback = EXCLUDED.feedback,
+             submetido_em = EXCLUDED.submetido_em
+         RETURNING *`,
+        [atividadeId, String(participante.id), JSON.stringify(resposta), pontuacao, feedback == null ? null : JSON.stringify(feedback)]
+      )
+
+      return reply.code(201).send(toApiRow(result.rows[0], submissaoFieldMap))
+    } catch (e) {
+      if (e instanceof Error && 'statusCode' in e) {
+        const err = e as Error & { statusCode: number }
+        return reply.code(err.statusCode).send({ message: err.message })
+      }
+      throw e
+    }
+  })
+
   // Semantic style for sala configuration.
   fastify.get('/salas/:salaId/configuracao', async (request, reply) => {
     const { salaId } = request.params as { salaId: string }
@@ -653,7 +928,7 @@ const apiRoutes: FastifyPluginAsync = async (fastify) => {
     const payload = (request.body ?? {}) as MensagemInput
 
     try {
-      const row = await insertMensagemRow(fastify, salaId, payload)
+      const row = await insertMensagemRow(fastify, salaId, request.actor.userId, payload)
       return reply.code(201).send(rowToMensagemApi(row))
     } catch (e) {
       if (e instanceof Error && 'statusCode' in e) {

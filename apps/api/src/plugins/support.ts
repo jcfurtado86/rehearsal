@@ -5,25 +5,17 @@ export interface SupportPluginOptions {
   // Specify Support plugin options here
 }
 
-// The use of fastify-plugin is required to be able
-// to export the decorators to the outer scope
-export default fp<SupportPluginOptions>(async (fastify, opts) => {
+/**
+ * The internal API is intended to be reachable only from BFF processes inside
+ * the container network, so cross-origin browser sessions are not part of the
+ * threat model here. We still register CORS for the documentation routes and
+ * for any orchestrators that probe `/health` style endpoints from another host.
+ */
+export default fp<SupportPluginOptions>(async (fastify) => {
   await fastify.register(cors, {
-    origin: true,
-    credentials: true,
+    origin: false,
+    credentials: false,
     exposedHeaders: ['x-total-count'],
-    // Defaults only allow GET,HEAD,POST — simple-rest / Refine uses PATCH + DELETE from the SPA.
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   })
-
-  fastify.decorate('someSupport', function () {
-    return 'hugs'
-  })
 })
-
-// When using .decorate you have to specify added properties for Typescript
-declare module 'fastify' {
-  export interface FastifyInstance {
-    someSupport(): string;
-  }
-}

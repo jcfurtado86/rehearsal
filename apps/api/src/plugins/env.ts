@@ -5,20 +5,21 @@ declare module 'fastify' {
   interface FastifyInstance {
     config: {
       DATABASE_URL: string,
-      BETTER_AUTH_SECRET: string,
+      INTERNAL_API_TOKEN: string,
     };
   }
 }
 
 export const envSchema = {
   type: 'object',
-  required: ['DATABASE_URL', 'BETTER_AUTH_SECRET'],
+  required: ['DATABASE_URL', 'INTERNAL_API_TOKEN'],
   properties: {
     DATABASE_URL: {
       type: 'string',
     },
-    BETTER_AUTH_SECRET: {
+    INTERNAL_API_TOKEN: {
       type: 'string',
+      minLength: 16,
     },
   },
 }
