@@ -1,23 +1,33 @@
 import {
 	ArrowUpRight,
 	BookOpen,
-	Settings,
+	Pause,
+	Play,
 	Volume2,
 	VolumeX,
 	Zap,
 } from "lucide-react";
 import { memo, useEffect, useRef, useState } from "react";
+import { Link, useParams } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
+import { SessionTimer } from "@/components/chat/session-timer";
+import { patchSalaPausada } from "@/server/sala.functions";
 import { useAudioStore } from "@/stores/audio-store";
 import { useChatStore } from "@/stores/chat-store";
 
 export const TopBar = memo(function TopBar() {
+	const params = useParams({ strict: false }) as { sessionId?: string };
+	const sessionId = params.sessionId;
+
 	const isConnected = useAudioStore((s) => s.isConnected);
 	const outputVolume = useAudioStore((s) => s.outputVolume);
 	const setOutputVolume = useAudioStore((s) => s.setOutputVolume);
 	const isInteractionLocked = useChatStore((s) => s.isInteractionLocked);
+	const isSalaPaused = useChatStore((s) => s.isSalaPaused);
+	const setSalaPaused = useChatStore((s) => s.setSalaPaused);
 	const sessionLoadError = useChatStore((s) => s.sessionLoadError);
+	const [isUpdatingPause, setIsUpdatingPause] = useState(false);
 	const hasBootError = Boolean(sessionLoadError);
 	const statusLabel = hasBootError
 		? "Erro de inicialização"
@@ -39,11 +49,6 @@ export const TopBar = memo(function TopBar() {
 					</h1>
 					<span className="font-sans text-[11px] font-medium tracking-widest text-muted-foreground uppercase">
 						Workbench
-					</span>
-				</div>
-				<div className="ml-2 hidden items-center rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 sm:flex">
-					<span className="font-sans text-[10px] font-semibold tracking-wider text-primary uppercase">
-						Beta
 					</span>
 				</div>
 			</div>
@@ -69,6 +74,47 @@ export const TopBar = memo(function TopBar() {
 						outputVolume={outputVolume}
 						onVolumeChange={setOutputVolume}
 					/>
+					<div className="h-3 w-px bg-border/60" />
+					<SessionTimer />
+					<Button
+						variant="ghost"
+						size="sm"
+						disabled={!sessionId || isUpdatingPause}
+						onClick={async () => {
+							if (!sessionId || isUpdatingPause) return;
+							const nextPaused = !isSalaPaused;
+							setIsUpdatingPause(true);
+							setSalaPaused(nextPaused);
+							try {
+								const updated = await patchSalaPausada({
+									data: {
+										sessionId,
+										pausada: nextPaused,
+									},
+								});
+								if (!updated) {
+									setSalaPaused(!nextPaused);
+								}
+							} catch {
+								setSalaPaused(!nextPaused);
+							} finally {
+								setIsUpdatingPause(false);
+							}
+						}}
+						className="h-7 gap-1.5 px-2 font-sans text-[10px] text-muted-foreground hover:text-foreground"
+					>
+						{isSalaPaused ? (
+							<>
+								<Play className="h-3 w-3" />
+								Retomar
+							</>
+						) : (
+							<>
+								<Pause className="h-3 w-3" />
+								Pausar
+							</>
+						)}
+					</Button>
 				</div>
 
 				<Button
@@ -79,21 +125,18 @@ export const TopBar = memo(function TopBar() {
 					<BookOpen className="h-3.5 w-3.5" />
 					<span className="hidden sm:inline">Instruções</span>
 				</Button>
-				<Button
-					variant="ghost"
-					size="sm"
-					className="h-8 gap-1.5 font-sans text-xs text-muted-foreground hover:text-foreground"
-				>
-					<Settings className="h-3.5 w-3.5" />
-					<span className="hidden sm:inline">Configurações</span>
-				</Button>
-				<Button
-					size="sm"
-					className="ml-1 h-8 gap-1.5 rounded-lg bg-primary font-sans text-xs font-semibold text-primary-foreground hover:bg-primary/90"
-				>
-					Ir para Editor
-					<ArrowUpRight className="h-3 w-3" />
-				</Button>
+				{sessionId ? (
+					<Button
+						size="sm"
+						className="ml-1 h-8 gap-1.5 rounded-lg bg-primary font-sans text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+						asChild
+					>
+						<Link to="/chat/$sessionId/atividade" params={{ sessionId }}>
+							Ir para Atividade
+							<ArrowUpRight className="h-3 w-3" />
+						</Link>
+					</Button>
+				) : null}
 			</nav>
 		</header>
 	);

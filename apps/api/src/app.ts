@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import AutoLoad from '@fastify/autoload'
 import type { AutoloadPluginOptions } from '@fastify/autoload'
 import type { FastifyPluginAsync, FastifyServerOptions } from 'fastify'
+import { jsonSchemaTransform } from 'fastify-type-provider-zod'
 import { EnvOptions } from './plugins/env'
 import FastifyEnv from '@fastify/env'
 
@@ -50,6 +51,7 @@ const app: FastifyPluginAsync<AppOptions> = async (
         }
       }
     },
+    transform: jsonSchemaTransform,
     exposeRoute: true
   })
   // This loads all plugins defined in routes

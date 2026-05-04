@@ -4,6 +4,8 @@ import { getOrCreateSession, sendChatMessage } from "@/server/chat.functions";
 
 export type { ChatMessage } from "@/server/chat.functions";
 
+const DEFAULT_SESSION_MINUTES = 10;
+
 // ─── Store ─────────────────────────────────────────────────────────────
 
 interface ChatStore {
@@ -17,6 +19,14 @@ interface ChatStore {
 	isSessionLoading: boolean;
 	isSessionReady: boolean;
 	sessionLoadError: string | null;
+	/** Sala em pausa: bloqueia microfone e mensagens. */
+	isSalaPaused: boolean;
+	/** Tempo da sessão (desde entrada na sala) esgotado. */
+	isSessionTimeUp: boolean;
+	/** Timestamp alvo (ms) para fim do tempo; derivado de `duracaoMinutos` (default 10). */
+	sessionDeadlineMs: number | null;
+	/** Minutos usados no timer (API ou default). */
+	effectiveDuracaoMinutos: number;
 
 	// ── Actions (stable by default in Zustand) ──
 	hydrateSession: (sessionId: string, messages: ChatMessage[]) => void;
@@ -29,7 +39,16 @@ interface ChatStore {
 	beginSessionHydration: (sessionId: string) => void;
 	completeSessionHydration: (messages: ChatMessage[]) => void;
 	failSessionHydration: (error: string) => void;
-	setInteractionLocked: (locked: boolean) => void;
+	/** Recalcula `isInteractionLocked` a partir de sessão / pausa / tempo. */
+	syncInteractionLock: () => void;
+	setSalaSessionConstraints: (opts: {
+		pausada: boolean;
+		duracaoMinutos: number | null;
+		sessionStartedAtMs: number;
+		concluidoEm?: string | null;
+	}) => void;
+	setSalaPaused: (paused: boolean) => void;
+	markSessionTimeUp: () => void;
 	retryFailedMessage: () => void;
 	clearMessages: () => void;
 	reset: () => void;
@@ -45,10 +64,57 @@ const initialState = {
 	isSessionLoading: false,
 	isSessionReady: false,
 	sessionLoadError: null as string | null,
+	isSalaPaused: false,
+	isSessionTimeUp: false,
+	sessionDeadlineMs: null as number | null,
+	effectiveDuracaoMinutos: DEFAULT_SESSION_MINUTES,
 };
+
+function computeLocked(state: {
+	isSessionReady: boolean;
+	isSalaPaused: boolean;
+	isSessionTimeUp: boolean;
+}): boolean {
+	return !state.isSessionReady || state.isSalaPaused || state.isSessionTimeUp;
+}
 
 export const useChatStore = create<ChatStore>((set, get) => ({
 	...initialState,
+
+	syncInteractionLock: () => {
+		const s = get();
+		set({ isInteractionLocked: computeLocked(s) });
+	},
+
+	setSalaSessionConstraints: ({
+		pausada,
+		duracaoMinutos,
+		sessionStartedAtMs,
+		concluidoEm,
+	}) => {
+		const minutes = duracaoMinutos ?? DEFAULT_SESSION_MINUTES;
+		const deadline = sessionStartedAtMs + minutes * 60 * 1000;
+		const isTimeUp =
+			Boolean(concluidoEm) ||
+			(Number.isFinite(deadline) && Date.now() >= deadline);
+		set({
+			isSalaPaused: pausada,
+			isSessionTimeUp: isTimeUp,
+			sessionDeadlineMs: deadline,
+			effectiveDuracaoMinutos: minutes,
+		});
+		get().syncInteractionLock();
+	},
+
+	setSalaPaused: (paused: boolean) => {
+		set({ isSalaPaused: paused });
+		get().syncInteractionLock();
+	},
+
+	markSessionTimeUp: () => {
+		set({ isSessionTimeUp: true });
+		get().syncInteractionLock();
+	},
 
 	hydrateSession: (sessionId: string, messages: ChatMessage[]) => {
 		set({
@@ -58,6 +124,7 @@ export const useChatStore = create<ChatStore>((set, get) => ({
 			isSessionReady: true,
 			sessionLoadError: null,
 		});
+		get().syncInteractionLock();
 	},
 
 	beginSessionHydration: (sessionId: string) => {
@@ -67,6 +134,7 @@ export const useChatStore = create<ChatStore>((set, get) => ({
 			isSessionReady: false,
 			sessionLoadError: null,
 		});
+		get().syncInteractionLock();
 	},
 
 	completeSessionHydration: (messages: ChatMessage[]) => {
@@ -76,6 +144,7 @@ export const useChatStore = create<ChatStore>((set, get) => ({
 			isSessionReady: true,
 			sessionLoadError: null,
 		});
+		get().syncInteractionLock();
 	},
 
 	failSessionHydration: (error: string) => {
@@ -84,10 +153,7 @@ export const useChatStore = create<ChatStore>((set, get) => ({
 			isSessionReady: false,
 			sessionLoadError: error,
 		});
-	},
-
-	setInteractionLocked: (locked: boolean) => {
-		set({ isInteractionLocked: locked });
+		get().syncInteractionLock();
 	},
 
 	loadSession: async (sessionId: string) => {
@@ -104,8 +170,9 @@ export const useChatStore = create<ChatStore>((set, get) => ({
 	},
 
 	sendMessage: async (content: string) => {
-		const { sessionId, isSending, messages } = get();
-		if (!sessionId || !content.trim() || isSending) return;
+		const { sessionId, isSending, messages, isInteractionLocked } = get();
+		if (!sessionId || !content.trim() || isSending || isInteractionLocked)
+			return;
 
 		set({ isSending: true, failedMessage: null });
 
@@ -183,6 +250,7 @@ export const useChatStore = create<ChatStore>((set, get) => ({
 
 	addRealtimeMessage: (message: ChatMessage, source = "live") => {
 		set((s) => {
+			if (s.isInteractionLocked && source === "live") return s;
 			if (s.messages.some((m) => m.id === message.id)) return s;
 			// Extra dedupe for hydration and realtime transcript collisions.
 			if (s.messages.length > 0 && source !== "live") {

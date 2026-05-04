@@ -110,6 +110,7 @@ export function useRealtimeAudio(sessionId: string, enabled: boolean) {
 
 	const sendTextMessageFn = useCallback(
 		(text: string) => {
+			if (useChatStore.getState().isInteractionLocked) return;
 			connection.sendTextMessage(text);
 		},
 		[connection.sendTextMessage],

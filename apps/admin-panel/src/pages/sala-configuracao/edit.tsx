@@ -47,6 +47,10 @@ export const SalaConfiguracaoEdit = () => {
       salaId: id,
       avatarId: values.avatarId,
       promptSistema: values.promptSistema,
+      imagemFundo:
+        values.imagemFundo === "" || values.imagemFundo == null
+          ? null
+          : String(values.imagemFundo),
       modo: values.modo || "api",
       microfonePermitido:
         values.microfonePermitido === true ||
@@ -93,6 +97,24 @@ export const SalaConfiguracaoEdit = () => {
                     {...field}
                     value={String(field.value ?? "")}
                     rows={8}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name="imagemFundo"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Imagem de fundo (URL pública)</FormLabel>
+                <FormControl>
+                  <Input
+                    {...field}
+                    value={String(field.value ?? "")}
+                    placeholder="/bg2.png"
                   />
                 </FormControl>
                 <FormMessage />

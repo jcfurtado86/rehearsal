@@ -38,6 +38,7 @@ export const SalaEdit = () => {
         values.duracaoMinutos === "" || values.duracaoMinutos == null
           ? null
           : Number(values.duracaoMinutos),
+      pausada: values.pausada === true || values.pausada === "true",
       ativo: values.ativo === true || values.ativo === "true",
     });
   }
@@ -99,6 +100,31 @@ export const SalaEdit = () => {
                     placeholder="30"
                   />
                 </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name="pausada"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Pausada</FormLabel>
+                <Select
+                  onValueChange={field.onChange}
+                  value={String(field.value ?? "false")}
+                >
+                  <FormControl>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Selecione" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    <SelectItem value="true">Sim</SelectItem>
+                    <SelectItem value="false">Não</SelectItem>
+                  </SelectContent>
+                </Select>
                 <FormMessage />
               </FormItem>
             )}

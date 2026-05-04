@@ -1,9 +1,11 @@
 import type { FastifyInstance } from 'fastify'
 import Fastify from 'fastify'
 import fp from 'fastify-plugin'
+import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from 'fastify-type-provider-zod'
 import rootRoute from '../../src/routes/root'
 import sensiblePlugin from '../../src/plugins/sensible'
 import internalAuthPlugin from '../../src/plugins/internal-auth'
+import zzErrorHandler from '../../src/plugins/zz-error-handler'
 import { closeTestDb, getTestPgPool, resetTestDbSchema } from '../db/pglite'
 
 const TEST_INTERNAL_TOKEN = 'test-internal-token-1234567890'
@@ -17,11 +19,15 @@ export async function buildTestApp() {
     logger: false,
     ajv: {
       customOptions: {
-        coerceTypes: 'array',
+        coerceTypes: true,
         removeAdditional: 'all'
       }
     }
   })
+    .withTypeProvider<ZodTypeProvider>()
+
+  app.setValidatorCompiler(validatorCompiler)
+  app.setSerializerCompiler(serializerCompiler)
 
   await resetTestDbSchema()
 
@@ -43,6 +49,7 @@ export async function buildTestApp() {
 
   await app.register(sensiblePlugin)
   await app.register(internalAuthPlugin)
+  await app.register(zzErrorHandler)
 
   await app.register(rootRoute)
   await registerOptionalApiRoutes(app)
@@ -82,10 +89,6 @@ export async function closeTestResources() {
 }
 
 async function registerOptionalApiRoutes(app: FastifyInstance) {
-  try {
-    const apiRoutes = await import('../../src/routes/api')
-    await app.register(apiRoutes.default, { prefix: '/api' })
-  } catch {
-    // Route file does not exist in this workspace snapshot.
-  }
+  const apiRoutes = await import('../../src/routes/api')
+  await app.register(apiRoutes.default, { prefix: '/api' })
 }

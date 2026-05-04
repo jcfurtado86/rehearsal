@@ -13,6 +13,8 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DemoTanstackQueryRouteImport } from './routes/demo/tanstack-query'
 import { Route as ChatSessionIdRouteImport } from './routes/chat.$sessionId'
+import { Route as ChatSessionIdAtividadeRouteImport } from './routes/chat.$sessionId.atividade'
+import { Route as ApiAuthSplatRouteImport } from './routes/api/auth.$'
 
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
@@ -34,39 +36,75 @@ const ChatSessionIdRoute = ChatSessionIdRouteImport.update({
   path: '/chat/$sessionId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ChatSessionIdAtividadeRoute = ChatSessionIdAtividadeRouteImport.update({
+  id: '/atividade',
+  path: '/atividade',
+  getParentRoute: () => ChatSessionIdRoute,
+} as any)
+const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
+  id: '/api/auth/$',
+  path: '/api/auth/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
-  '/chat/$sessionId': typeof ChatSessionIdRoute
+  '/chat/$sessionId': typeof ChatSessionIdRouteWithChildren
   '/demo/tanstack-query': typeof DemoTanstackQueryRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
+  '/chat/$sessionId/atividade': typeof ChatSessionIdAtividadeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
-  '/chat/$sessionId': typeof ChatSessionIdRoute
+  '/chat/$sessionId': typeof ChatSessionIdRouteWithChildren
   '/demo/tanstack-query': typeof DemoTanstackQueryRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
+  '/chat/$sessionId/atividade': typeof ChatSessionIdAtividadeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
-  '/chat/$sessionId': typeof ChatSessionIdRoute
+  '/chat/$sessionId': typeof ChatSessionIdRouteWithChildren
   '/demo/tanstack-query': typeof DemoTanstackQueryRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
+  '/chat/$sessionId/atividade': typeof ChatSessionIdAtividadeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/chat/$sessionId' | '/demo/tanstack-query'
+  fullPaths:
+    | '/'
+    | '/login'
+    | '/chat/$sessionId'
+    | '/demo/tanstack-query'
+    | '/api/auth/$'
+    | '/chat/$sessionId/atividade'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login' | '/chat/$sessionId' | '/demo/tanstack-query'
-  id: '__root__' | '/' | '/login' | '/chat/$sessionId' | '/demo/tanstack-query'
+  to:
+    | '/'
+    | '/login'
+    | '/chat/$sessionId'
+    | '/demo/tanstack-query'
+    | '/api/auth/$'
+    | '/chat/$sessionId/atividade'
+  id:
+    | '__root__'
+    | '/'
+    | '/login'
+    | '/chat/$sessionId'
+    | '/demo/tanstack-query'
+    | '/api/auth/$'
+    | '/chat/$sessionId/atividade'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   LoginRoute: typeof LoginRoute
-  ChatSessionIdRoute: typeof ChatSessionIdRoute
+  ChatSessionIdRoute: typeof ChatSessionIdRouteWithChildren
   DemoTanstackQueryRoute: typeof DemoTanstackQueryRoute
+  ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -99,24 +137,42 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChatSessionIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/chat/$sessionId/atividade': {
+      id: '/chat/$sessionId/atividade'
+      path: '/atividade'
+      fullPath: '/chat/$sessionId/atividade'
+      preLoaderRoute: typeof ChatSessionIdAtividadeRouteImport
+      parentRoute: typeof ChatSessionIdRoute
+    }
+    '/api/auth/$': {
+      id: '/api/auth/$'
+      path: '/api/auth/$'
+      fullPath: '/api/auth/$'
+      preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
+
+interface ChatSessionIdRouteChildren {
+  ChatSessionIdAtividadeRoute: typeof ChatSessionIdAtividadeRoute
+}
+
+const ChatSessionIdRouteChildren: ChatSessionIdRouteChildren = {
+  ChatSessionIdAtividadeRoute: ChatSessionIdAtividadeRoute,
+}
+
+const ChatSessionIdRouteWithChildren = ChatSessionIdRoute._addFileChildren(
+  ChatSessionIdRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   LoginRoute: LoginRoute,
-  ChatSessionIdRoute: ChatSessionIdRoute,
+  ChatSessionIdRoute: ChatSessionIdRouteWithChildren,
   DemoTanstackQueryRoute: DemoTanstackQueryRoute,
+  ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { createStart } from '@tanstack/react-start'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-  }
-}

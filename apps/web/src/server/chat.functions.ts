@@ -1,11 +1,16 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { RespostaAtividade } from "@talkora/shared";
 import { isDebugAIModeServer } from "@/config/debug";
 import { getServerEnv } from "@/config/env";
+import { requireActor } from "./auth-session.server";
 import {
+	concluirSalaParticipante,
 	createSalaMensagem,
 	listSalaMensagens,
+	listSalaSubmissoes,
 	loadSalaBootstrap,
-} from "@/lib/backend-api";
+	submitSalaAtividade,
+} from "./internal-api.server";
 import {
 	buildRealtimeSessionConfig,
 	DEFAULT_SYSTEM_PROMPT,
@@ -14,8 +19,6 @@ import {
 } from "./ai.server";
 import { createMockChatResponse } from "./debug/mock-ai.server";
 
-// ─── Types (shared with client) ─────────────────────────────────────────
-
 export type ChatMessage = {
 	id: string;
 	role: "user" | "assistant";
@@ -23,25 +26,20 @@ export type ChatMessage = {
 	createdAt: string;
 };
 
-export type ChatBootstrap = {
-	sala: Awaited<ReturnType<typeof loadSalaBootstrap>>["sala"];
-	configuracao: Awaited<ReturnType<typeof loadSalaBootstrap>>["configuracao"];
-	atividades: Awaited<ReturnType<typeof loadSalaBootstrap>>["atividades"];
-};
-
-// ─── Load or create session ─────────────────────────────────────────────
+export type ChatBootstrap = Awaited<ReturnType<typeof loadSalaBootstrap>>;
 
 export const getOrCreateSession = createServerFn({ method: "POST" })
 	.inputValidator((input: { sessionId: string }) => input)
 	.handler(async ({ data }) => {
 		try {
+			const actor = await requireActor();
 			const { sessionId } = data;
-			const bootstrap = await loadSalaBootstrap(sessionId);
+			const bootstrap = await loadSalaBootstrap(actor, sessionId);
 			if (!bootstrap.sala) {
 				throw new Error(`Sala ${sessionId} not found in backend API`);
 			}
 
-			const msgs = await listSalaMensagens(sessionId);
+			const msgs = await listSalaMensagens(actor, sessionId);
 
 			return {
 				sessionId,
@@ -61,8 +59,6 @@ export const getOrCreateSession = createServerFn({ method: "POST" })
 		}
 	});
 
-// ─── Send chat message (streaming) ──────────────────────────────────────
-
 export const sendChatMessage = createServerFn({ method: "POST" })
 	.inputValidator(
 		(input: {
@@ -72,19 +68,18 @@ export const sendChatMessage = createServerFn({ method: "POST" })
 		}) => input,
 	)
 	.handler(async ({ data }) => {
+		const actor = await requireActor();
 		const { sessionId, message, history } = data;
-		const bootstrap = await loadSalaBootstrap(sessionId);
+		const bootstrap = await loadSalaBootstrap(actor, sessionId);
 		if (!bootstrap.sala) throw new Error("Sala not found");
 		const systemPrompt =
 			bootstrap.configuracao?.promptSistema ?? DEFAULT_SYSTEM_PROMPT;
 
-		await createSalaMensagem(sessionId, {
+		await createSalaMensagem(actor, sessionId, {
 			role: "user",
 			content: message,
-			userId: bootstrap.sala.donoId,
 		});
 
-		// ── Debug AI mode: short-circuit to mock implementation ──
 		if (isDebugAIModeServer()) {
 			const { stream, fullText } = await createMockChatResponse({
 				systemPrompt,
@@ -92,7 +87,7 @@ export const sendChatMessage = createServerFn({ method: "POST" })
 				message,
 			});
 
-			await createSalaMensagem(sessionId, {
+			await createSalaMensagem(actor, sessionId, {
 				role: "assistant",
 				content: fullText,
 				avatarId: bootstrap.configuracao?.avatarId,
@@ -118,8 +113,7 @@ export const sendChatMessage = createServerFn({ method: "POST" })
 				try {
 					controller.enqueue(encoder.encode(fullResponse));
 
-					// Save assistant response to DB after streaming completes
-					await createSalaMensagem(sessionId, {
+					await createSalaMensagem(actor, sessionId, {
 						role: "assistant",
 						content: fullResponse,
 						avatarId: bootstrap.configuracao?.avatarId,
@@ -132,7 +126,6 @@ export const sendChatMessage = createServerFn({ method: "POST" })
 			},
 		});
 
-		// Return raw Response with streaming body
 		return new Response(readable, {
 			headers: {
 				"Content-Type": "text/plain; charset=utf-8",
@@ -141,24 +134,21 @@ export const sendChatMessage = createServerFn({ method: "POST" })
 		});
 	});
 
-// ─── Get OpenAI Realtime ephemeral token ───────────────────────────────
-
 export const getRealtimeToken = createServerFn({ method: "POST" })
 	.inputValidator((input: { sessionId: string }) => input)
 	.handler(async ({ data }) => {
+		const actor = await requireActor();
 		const { sessionId } = data;
-		const bootstrap = await loadSalaBootstrap(sessionId);
+		const bootstrap = await loadSalaBootstrap(actor, sessionId);
 		if (!bootstrap.sala) throw new Error("Sala not found");
 		const systemPrompt =
 			bootstrap.configuracao?.promptSistema ?? DEFAULT_SYSTEM_PROMPT;
 
-		// Realtime Session configuration aligned with official Voice Agents docs.
 		const realtimeSessionConfig = buildRealtimeSessionConfig(systemPrompt);
 		const sessionConfig = {
 			session: toRealtimeApiSession(realtimeSessionConfig),
 		};
 
-		// In debug AI mode, do not call the OpenAI Realtime API.
 		if (isDebugAIModeServer()) {
 			return {
 				clientSecret: "debug-mock-client-secret",
@@ -166,7 +156,6 @@ export const getRealtimeToken = createServerFn({ method: "POST" })
 			};
 		}
 
-		// Get ephemeral client secret from OpenAI
 		const response = await fetch(
 			"https://api.openai.com/v1/realtime/client_secrets",
 			{
@@ -195,24 +184,52 @@ export const getRealtimeToken = createServerFn({ method: "POST" })
 		};
 	});
 
-// ─── Save audio transcription ──────────────────────────────────────────
-
 export const saveTranscription = createServerFn({ method: "POST" })
 	.inputValidator(
 		(input: { sessionId: string; transcript: string; isLeia: boolean }) =>
 			input,
 	)
 	.handler(async ({ data }) => {
+		const actor = await requireActor();
 		const { sessionId, transcript, isLeia } = data;
-		const bootstrap = await loadSalaBootstrap(sessionId);
+		const bootstrap = await loadSalaBootstrap(actor, sessionId);
 		if (!bootstrap.sala) throw new Error("Sala not found");
 
-		const saved = await createSalaMensagem(sessionId, {
+		const saved = await createSalaMensagem(actor, sessionId, {
 			role: isLeia ? "assistant" : "user",
 			content: transcript,
-			userId: isLeia ? undefined : bootstrap.sala.donoId,
 			avatarId: isLeia ? bootstrap.configuracao?.avatarId : undefined,
 		});
 
 		return { messageId: saved?.id ?? null };
+	});
+
+export const listSalaSubmissoesFn = createServerFn({ method: "POST" })
+	.inputValidator((input: { sessionId: string }) => input)
+	.handler(async ({ data }) => {
+		const actor = await requireActor();
+		return listSalaSubmissoes(actor, data.sessionId);
+	});
+
+export const submitSalaAtividadeFn = createServerFn({ method: "POST" })
+	.inputValidator(
+		(input: {
+			sessionId: string;
+			atividadeId: string;
+			resposta: RespostaAtividade;
+		}) => input,
+	)
+	.handler(async ({ data }) => {
+		const actor = await requireActor();
+		return submitSalaAtividade(actor, data.sessionId, {
+			atividadeId: data.atividadeId,
+			resposta: data.resposta,
+		});
+	});
+
+export const concluirSalaParticipanteFn = createServerFn({ method: "POST" })
+	.inputValidator((input: { sessionId: string }) => input)
+	.handler(async ({ data }) => {
+		const actor = await requireActor();
+		return concluirSalaParticipante(actor, data.sessionId);
 	});

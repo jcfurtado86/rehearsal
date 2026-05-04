@@ -1,0 +1,63 @@
+import type { FastifyInstance } from 'fastify'
+import type { DbRow } from '../../shared/db/mapper'
+
+export async function selectSalaLifecycleRow(
+  fastify: FastifyInstance,
+  salaId: string
+): Promise<{ id: string; dono_id: string; ativo: boolean; duracao_minutos: number | null } | null> {
+  const salaResult = await fastify.pg.query<{
+    id: string
+    dono_id: string
+    ativo: boolean
+    duracao_minutos: number | null
+  }>('SELECT id::text, dono_id, ativo, duracao_minutos FROM salas WHERE id::text = $1', [salaId])
+  if (salaResult.rows.length === 0) return null
+  return salaResult.rows[0]
+}
+
+export async function upsertParticipante(
+  fastify: FastifyInstance,
+  salaId: string,
+  usuarioId: string
+): Promise<DbRow> {
+  const result = await fastify.pg.query<DbRow>(
+    `INSERT INTO salas_participantes (sala_id, usuario_id)
+     VALUES ($1::uuid, $2)
+     ON CONFLICT (sala_id, usuario_id) DO UPDATE SET usuario_id = EXCLUDED.usuario_id
+     RETURNING id, sala_id, usuario_id, pontuacao_final, entrou_em, concluido_em, atualizado_em`,
+    [salaId, usuarioId]
+  )
+  return result.rows[0]
+}
+
+export async function updateParticipanteConcluidoEm(
+  fastify: FastifyInstance,
+  participanteId: string
+): Promise<DbRow> {
+  const result = await fastify.pg.query<DbRow>(
+    `UPDATE salas_participantes
+     SET concluido_em = COALESCE(concluido_em, NOW())
+     WHERE id::text = $1
+     RETURNING id, sala_id, usuario_id, pontuacao_final, entrou_em, concluido_em, atualizado_em`,
+    [participanteId]
+  )
+  return result.rows[0]
+}
+
+export async function forceConcluidoIfDeadlinePassed(
+  fastify: FastifyInstance,
+  participanteId: string
+): Promise<void> {
+  await fastify.pg.query(
+    `UPDATE salas_participantes
+     SET concluido_em = COALESCE(concluido_em, NOW())
+     WHERE id::text = $1`,
+    [participanteId]
+  )
+}
+
+export async function selectConfigBySalaId(fastify: FastifyInstance, salaId: string): Promise<DbRow | null> {
+  const result = await fastify.pg.query<DbRow>('SELECT * FROM salas_configuracoes WHERE sala_id::text = $1', [salaId])
+  if (result.rows.length === 0) return null
+  return result.rows[0]
+}

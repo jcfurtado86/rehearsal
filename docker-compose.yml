@@ -1,0 +1,54 @@
+name: talkora
+
+services:
+  db:
+    extends:
+      file: ./apps/api/docker-compose.yml
+      service: db
+
+  api:
+    extends:
+      file: ./apps/api/docker-compose.yml
+      service: api
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:password@db:5432/postgres}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-change-me-at-least-16-chars}
+      PORT: 3001
+    ports:
+      - 3001:3001
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        VITE_APP_BACKEND: ${VITE_APP_BACKEND:-http://api:3001}
+        VITE_DEBUG_AI_MODE: ${VITE_DEBUG_AI_MODE:-true}
+    restart: unless-stopped
+    ports:
+      - 3000:80
+    depends_on:
+      api:
+        condition: service_started
+
+  admin-panel:
+    build:
+      context: .
+      dockerfile: apps/admin-panel/Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://api:3001/api}
+    restart: unless-stopped
+    ports:
+      - 4174:80
+    depends_on:
+      api:
+        condition: service_started
+
+volumes:
+  db_data:

@@ -36,6 +36,13 @@ export const SalaShow = () => {
           </div>
           <Separator />
           <div>
+            <h4 className="text-sm font-medium mb-2">Pausada</h4>
+            <p className="text-sm text-muted-foreground">
+              {record?.pausada ? "Sim" : "Não"}
+            </p>
+          </div>
+          <Separator />
+          <div>
             <h4 className="text-sm font-medium mb-2">Ativa</h4>
             <p className="text-sm text-muted-foreground">
               {record?.ativo ? "Sim" : "Não"}

@@ -1,24 +1,13 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import type React from "react";
 import { useEffect, useId, useRef, useState } from "react";
+import type { Sala } from "@/lib/backend-api";
 import { authClient } from "@/lib/better-auth-client";
-import { listSalas, type Sala } from "@/lib/backend-api";
+import { loadActiveSalas } from "@/server/sala.functions";
 
 export const Route = createFileRoute("/")({
 	loader: async () => {
-		try {
-			const data = await listSalas();
-			return {
-				activeSalas: data.filter((s) => s.ativo),
-				error: null as string | null,
-			};
-		} catch (error) {
-			return {
-				activeSalas: [] as Sala[],
-				error:
-					error instanceof Error ? error.message : "Falha ao carregar salas",
-			};
-		}
+		return loadActiveSalas({ data: {} });
 	},
 	component: HomeComponent,
 });
@@ -46,10 +35,10 @@ function HomeComponent() {
 		void (async () => {
 			try {
 				setIsLoadingSalas(true);
-				const data = await listSalas();
+				const result = await loadActiveSalas({ data: {} });
 				if (!active) return;
-				setSalas(data.filter((s) => s.ativo));
-				setSalasError(null);
+				setSalas(result.activeSalas);
+				setSalasError(result.error);
 			} catch (error) {
 				if (!active) return;
 				setSalasError(

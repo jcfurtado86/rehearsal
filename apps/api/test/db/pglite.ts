@@ -55,10 +55,13 @@ class PGlitePool {
 
   async query(text: string, values?: unknown[]) {
     const result = await this.client.query(text, values as any[])
-    return {
-      rows: (result as any).rows ?? [],
-      rowCount: (result as any).affectedRows ?? 0
-    }
+    const rows = (result as any).rows ?? []
+    const affected = (result as any).affectedRows
+    const rowCount =
+      typeof affected === "number" && affected > 0
+        ? affected
+        : rows.length
+    return { rows, rowCount }
   }
 
   async connect() {

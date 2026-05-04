@@ -1,4 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import {
+	createFileRoute,
+	Outlet,
+	useRouterState,
+} from "@tanstack/react-router";
 import { useEffect } from "react";
 import { AvatarPanel } from "@/components/chat/avatar-panel";
 import { ChatPanel } from "@/components/chat/chat-panel";
@@ -23,10 +27,13 @@ export const Route = createFileRoute("/chat/$sessionId")({
 
 function ChatRoute() {
 	const sessionData = Route.useLoaderData();
+	const isAtividadeView = useRouterState({
+		select: (s) => s.location.pathname.endsWith("/atividade"),
+	});
 
 	const hydrateSession = useChatStore((s) => s.hydrateSession);
-	const isSessionReady = useChatStore((s) => s.isSessionReady);
 	const isAudioPlayerReady = useAudioStore((s) => s.isAudioPlayerReady);
+	const isInteractionLocked = useChatStore((s) => s.isInteractionLocked);
 
 	useEffect(() => {
 		const state = useChatStore.getState();
@@ -36,14 +43,37 @@ function ChatRoute() {
 	}, [sessionData.sessionId, sessionData.messages, hydrateSession]);
 
 	useEffect(() => {
-		const sala = sessionData.bootstrap?.sala;
-		const atividades = sessionData.bootstrap?.atividades ?? [];
+		const bootstrap = sessionData.bootstrap;
+		const sala = bootstrap?.sala;
+		const atividades = bootstrap?.atividades ?? [];
+		const configuracao = bootstrap?.configuracao;
+		const avatar = bootstrap?.avatar;
 		if (!sala) return;
+
 		const subtitle =
 			atividades.length > 0
 				? `${atividades.length} atividade(s) configurada(s)`
 				: "Sem atividades configuradas";
 		useAvatarStore.getState().setScenario(sala.nome, subtitle);
+
+		const nomeModelo = avatar?.nomeModelo?.trim() || "avatar2highquality-oc";
+		const modelBase = nomeModelo.replace(/\.glb$/i, "");
+		const modelPath = `/models/${modelBase}.glb`;
+		const bg =
+			configuracao?.imagemFundo?.trim() && configuracao.imagemFundo.length > 0
+				? configuracao.imagemFundo.trim()
+				: "/bg2.png";
+		useAvatarStore.getState().setAvatarVisual(modelPath, bg);
+
+		useChatStore.getState().setSalaSessionConstraints({
+			pausada: Boolean(sala.pausada),
+			duracaoMinutos: sala.duracaoMinutos,
+			sessionStartedAtMs:
+				typeof bootstrap?.participante?.entrouEm === "string"
+					? new Date(bootstrap.participante.entrouEm).getTime()
+					: Date.now(),
+			concluidoEm: bootstrap?.participante?.concluidoEm ?? null,
+		});
 	}, [sessionData.bootstrap]);
 
 	useEffect(() => {
@@ -57,26 +87,18 @@ function ChatRoute() {
 	// ── Audio starts as soon as route loader data exists and audio player is ready ──
 	// This avoids SPA-navigation timing gaps before store hydration settles.
 	const hasSessionFromLoader = Boolean(sessionData.sessionId);
-	const audioEnabled = hasSessionFromLoader && isAudioPlayerReady;
-
-	// Log state changes for debugging
-	useEffect(() => {
-		console.log("[ChatRoute] State changed:", {
-			isSessionReady,
-			isAudioPlayerReady,
-			audioEnabled,
-		});
-	}, [isSessionReady, isAudioPlayerReady, audioEnabled]);
+	const audioEnabled =
+		hasSessionFromLoader &&
+		isAudioPlayerReady &&
+		!isAtividadeView &&
+		!isInteractionLocked;
 
 	// ── Initialize WebRTC audio (writes to audio store, zero re-renders) ──
 	useRealtimeAudio(sessionData.sessionId, audioEnabled);
 
-	useEffect(() => {
-		useChatStore.getState().setInteractionLocked(!isSessionReady);
-		return () => {
-			useChatStore.getState().setInteractionLocked(true);
-		};
-	}, [isSessionReady]);
+	if (isAtividadeView) {
+		return <Outlet />;
+	}
 
 	return (
 		<div className="relative h-dvh w-full overflow-hidden">

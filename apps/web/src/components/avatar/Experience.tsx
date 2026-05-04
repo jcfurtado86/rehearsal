@@ -1,12 +1,15 @@
 import { Environment, useTexture } from "@react-three/drei";
 import { useThree } from "@react-three/fiber";
 import { useMemo } from "react";
+import { useAvatarStore } from "@/stores/avatar-store";
 import { Avatar } from "./Avatar";
 
 const BACKGROUND_Z = -5;
 
 export function Experience() {
-	const texture = useTexture("/bg2.png");
+	const modelPath = useAvatarStore((s) => s.modelPath);
+	const backgroundImage = useAvatarStore((s) => s.backgroundImage);
+	const texture = useTexture(backgroundImage);
 	const { viewport, camera } = useThree();
 
 	// Get viewport dimensions at the z-position of the background plane
@@ -54,8 +57,8 @@ export function Experience() {
 
 	return (
 		<>
-			<Avatar position={[0, -5, 5]} scale={3} />
-			<Environment  preset="dawn" />
+			<Avatar key={modelPath} position={[0, -5, 5]} scale={3} />
+			<Environment preset="dawn" />
 			{/* Background plane positioned behind everything */}
 			<mesh position={[0, 0, BACKGROUND_Z]} renderOrder={-1000}>
 				<planeGeometry args={[planeDimensions.width, planeDimensions.height]} />

@@ -6,6 +6,7 @@
   "directories": {
     "test": "test"
   },
+  "packageManager": "bun@1.2.0",
   "scripts": {
     "start": "npm run build && node dist/server.js",
     "build": "tsc",

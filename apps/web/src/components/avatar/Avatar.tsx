@@ -11,7 +11,6 @@ interface AvatarProps {
 	scale?: number;
 }
 
-const modelPath = "/models/avatar2highquality-oc.glb";
 const VISEME_VALUES = Object.values(VISEMES) as VisemeValue[];
 
 type LipsyncRuntime = {
@@ -21,6 +20,7 @@ type LipsyncRuntime = {
 };
 
 export function Avatar({ position = [0, -3.5, 5], scale = 3 }: AvatarProps) {
+	const modelPath = useAvatarStore((s) => s.modelPath);
 	const { scene } = useGLTF(modelPath);
 	const { animations: idleRaw } = useFBX("/animations/Idle.fbx");
 	const { animations: standingGreetingRaw } = useFBX(
@@ -163,6 +163,7 @@ export function Avatar({ position = [0, -3.5, 5], scale = 3 }: AvatarProps) {
 	);
 }
 
-useGLTF.preload(modelPath);
+useGLTF.preload("/models/avatar1.glb");
+useGLTF.preload("/models/avatar2highquality-oc.glb");
 useFBX.preload("/animations/Idle.fbx");
 useFBX.preload("/animations/StandingGreeting.fbx");

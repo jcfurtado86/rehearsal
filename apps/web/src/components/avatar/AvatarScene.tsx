@@ -1,10 +1,15 @@
 import { Loader } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { memo, Suspense } from "react";
+import { useAvatarStore } from "@/stores/avatar-store";
 import { AvatarErrorBoundary } from "./AvatarErrorBoundary";
 import { Experience } from "./Experience";
 
 export const AvatarScene = memo(function AvatarScene() {
+	const modelPath = useAvatarStore((s) => s.modelPath);
+	const backgroundImage = useAvatarStore((s) => s.backgroundImage);
+	const sceneKey = `${modelPath}|${backgroundImage}`;
+
 	return (
 		<AvatarErrorBoundary>
 			<div className="relative w-full h-full bg-[#2d2d2d]">
@@ -13,7 +18,7 @@ export const AvatarScene = memo(function AvatarScene() {
 					camera={{ position: [0, 0, 8], fov: 42 }}
 					style={{ height: "100%", width: "100%" }}
 				>
-					<Suspense fallback={null}>
+					<Suspense fallback={null} key={sceneKey}>
 						<Experience />
 					</Suspense>
 				</Canvas>

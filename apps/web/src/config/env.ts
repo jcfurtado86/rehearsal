@@ -11,6 +11,12 @@ const serverEnvSchema = z
 		VITE_DEBUG_AI_MODE: z.enum(["true", "false"]).optional(),
 		VITE_DEBUG_AUDIO_MODE: z.enum(["true", "false"]).optional(),
 		VITE_APP_BACKEND: z.url().optional(),
+		// Server-only secrets.
+		DATABASE_URL: z.string().trim().min(1).optional(),
+		BETTER_AUTH_SECRET: z.string().trim().min(16).optional(),
+		WEB_TRUSTED_ORIGINS: z.string().optional(),
+		INTERNAL_API_URL: z.url().optional(),
+		INTERNAL_API_TOKEN: z.string().trim().min(16).optional(),
 		NODE_ENV: z.enum(["development", "production", "test"]).optional(),
 	})
 	.superRefine((env, ctx) => {

@@ -25,6 +25,12 @@ export const SalaConfiguracaoShow = () => {
             <p className="text-muted-foreground">{String(record?.avatarId ?? "-")}</p>
           </div>
           <div>
+            <h4 className="font-medium">Imagem de fundo</h4>
+            <p className="text-muted-foreground">
+              {String(record?.imagemFundo ?? "-")}
+            </p>
+          </div>
+          <div>
             <h4 className="font-medium">Modo</h4>
             <p className="text-muted-foreground">{String(record?.modo ?? "-")}</p>
           </div>

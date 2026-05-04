@@ -18,7 +18,7 @@ async function setup(t: { after: (fn: () => Promise<void>) => void }) {
 
 async function isDomainRoutesMissing(app: FastifyInstance) {
   const res = await app.inject({
-    method: 'OPTIONS',
+    method: 'GET',
     url: '/api/salas',
     headers: getAuthHeaders('user-owner')
   })

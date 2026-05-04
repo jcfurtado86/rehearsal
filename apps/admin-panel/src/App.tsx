@@ -1,4 +1,5 @@
-import { Refine } from "@refinedev/core";
+import { Authenticated, Refine } from "@refinedev/core";
+import type { AuthProvider } from "@refinedev/core";
 import { DevtoolsPanel, DevtoolsProvider } from "@refinedev/devtools";
 import { RefineKbar, RefineKbarProvider } from "@refinedev/kbar";
 
@@ -7,7 +8,7 @@ import routerProvider, {
   NavigateToResource,
   UnsavedChangesNotifier,
 } from "@refinedev/react-router";
-import { BrowserRouter, Outlet, Route, Routes } from "react-router";
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router";
 import { MessageSquareText } from "lucide-react";
 import "./App.css";
 import { ErrorComponent } from "./components/refine-ui/layout/error-component";
@@ -44,6 +45,10 @@ import {
   UsuarioList,
   UsuarioShow,
 } from "./pages/usuarios";
+import { ForgotPassword } from "./pages/forgot-password";
+import { Login } from "./pages/login";
+import { Register } from "./pages/register";
+import { authProvider } from "./providers/auth-provider";
 import { dataProvider } from "./providers/data";
 
 function App() {
@@ -55,6 +60,7 @@ function App() {
             <Refine
               notificationProvider={useNotificationProvider()}
               routerProvider={routerProvider}
+              authProvider={authProvider as AuthProvider}
               dataProvider={dataProvider as any}
               resources={[
                 {
@@ -118,11 +124,19 @@ function App() {
               }}
             >
               <Routes>
+                <Route path="/login" element={<Login />} />
+                <Route path="/register" element={<Register />} />
+                <Route path="/forgot-password" element={<ForgotPassword />} />
                 <Route
                   element={
-                    <Layout>
-                      <Outlet />
-                    </Layout>
+                    <Authenticated
+                      key="authenticated"
+                      fallback={<Navigate to="/login" replace />}
+                    >
+                      <Layout>
+                        <Outlet />
+                      </Layout>
+                    </Authenticated>
                   }
                 >
                   <Route

@@ -1,10 +1,26 @@
 import "dotenv/config";
+import { randomBytes, randomUUID, scrypt } from "node:crypto";
+import { promisify } from "node:util";
 import { Pool } from "pg";
 
+const scryptAsync = promisify(scrypt);
+
+/** Same algorithm as `@better-auth/utils` (Better Auth email/password). */
+async function hashCredentialPassword(password: string): Promise<string> {
+	const salt = randomBytes(16).toString("hex");
+	const key = (await scryptAsync(password.normalize("NFKC"), salt, 64, {
+		N: 16384,
+		r: 16,
+		p: 1,
+		maxmem: 128 * 16384 * 16 * 2,
+	})) as Buffer;
+	return `${salt}:${key.toString("hex")}`;
+}
+
 const DEFAULTS = {
-	userId: "default-user-admin",
 	userName: "Talkora Admin",
 	userEmail: "admin@talkora.local",
+	userPassword: "Admin123456!",
 	avatarName: "Marina - Cliente Leiga",
 	avatarModelName: "avatar2highquality-oc",
 	avatarDescription:
@@ -48,6 +64,56 @@ const plataformaAtividade = {
 	},
 } as const;
 
+async function ensureSeedUser(pool: Pool): Promise<string> {
+	const passwordHash = await hashCredentialPassword(DEFAULTS.userPassword);
+
+	const existing = await pool.query<{ id: string }>(
+		`SELECT id FROM "user" WHERE email = $1 LIMIT 1`,
+		[DEFAULTS.userEmail],
+	);
+
+	let userId = existing.rows[0]?.id;
+	if (!userId) {
+		userId = randomUUID();
+		await pool.query(
+			`INSERT INTO "user" (id, name, email, "emailVerified", role, "updatedAt")
+       VALUES ($1, $2, $3, TRUE, 'admin', NOW())`,
+			[userId, DEFAULTS.userName, DEFAULTS.userEmail],
+		);
+		console.log("Seed user row created.");
+	} else {
+		await pool.query(
+			`UPDATE "user"
+       SET name = $2, role = 'admin', "emailVerified" = TRUE, "updatedAt" = NOW()
+       WHERE id = $1`,
+			[userId, DEFAULTS.userName],
+		);
+		console.log("Seed user row updated.");
+	}
+
+	const acct = await pool.query<{ id: string }>(
+		`SELECT id FROM account WHERE "userId" = $1 AND "providerId" = 'credential' LIMIT 1`,
+		[userId],
+	);
+
+	if (acct.rows.length === 0) {
+		await pool.query(
+			`INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt")
+       VALUES ($1, $2, 'credential', $2, $3, NOW(), NOW())`,
+			[randomUUID(), userId, passwordHash],
+		);
+		console.log("Seed credential account created.");
+	} else {
+		await pool.query(
+			`UPDATE account SET password = $2, "updatedAt" = NOW() WHERE id = $1`,
+			[acct.rows[0].id, passwordHash],
+		);
+		console.log("Seed credential password refreshed.");
+	}
+
+	return userId;
+}
+
 async function main() {
 	const databaseUrl = process.env.DATABASE_URL;
 	if (!databaseUrl) {
@@ -57,26 +123,11 @@ async function main() {
 	const pool = new Pool({ connectionString: databaseUrl });
 
 	try {
+		const ownerUserId = await ensureSeedUser(pool);
+
 		const client = await pool.connect();
 		try {
 			await client.query("BEGIN");
-
-			// Auth credentials live entirely in the BFF apps now (web / admin-panel)
-			// and the API only stores the canonical user record. The seed inserts the
-			// row directly so domain seeding can reference it as the room owner.
-			await client.query(
-				`INSERT INTO "user"
-                    (id, name, email, "emailVerified", role, "updatedAt")
-                 VALUES ($1, $2, $3, TRUE, $4, NOW())
-                 ON CONFLICT (id) DO UPDATE
-                 SET name = EXCLUDED.name,
-                     email = EXCLUDED.email,
-                     role = EXCLUDED.role,
-                     "updatedAt" = NOW()`,
-				[DEFAULTS.userId, DEFAULTS.userName, DEFAULTS.userEmail, "admin"],
-			);
-
-			const ownerUserId = DEFAULTS.userId;
 
 			await client.query(
 				`INSERT INTO tipos_atividade (tipo, descricao, condicoes)
@@ -172,7 +223,7 @@ async function main() {
 			console.log("Seed completed successfully.");
 			console.log(`Seed salaId: ${DEFAULTS.salaId}`);
 			console.log(`Seed owner email: ${DEFAULTS.userEmail}`);
-			console.log("Configure auth credentials for this user from the web BFF.");
+			console.log(`Seed owner password: ${DEFAULTS.userPassword}`);
 		} catch (error) {
 			await client.query("ROLLBACK");
 			throw error;
