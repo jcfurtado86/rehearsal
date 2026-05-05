@@ -14,3 +14,4 @@ export declare const ConviteSchema: z.ZodObject<{
     atualizadoEm: z.ZodOptional<z.ZodString>;
 }, z.core.$strip>;
 export type Convite = z.infer<typeof ConviteSchema>;
+//# sourceMappingURL=convite.d.ts.map

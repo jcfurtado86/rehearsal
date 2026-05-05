@@ -26,3 +26,4 @@ export declare const SalaConfiguracaoSchema: z.ZodObject<{
 }, z.core.$strip>;
 export type Sala = z.infer<typeof SalaSchema>;
 export type SalaConfiguracao = z.infer<typeof SalaConfiguracaoSchema>;
+//# sourceMappingURL=sala.d.ts.map

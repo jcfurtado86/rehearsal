@@ -6,3 +6,4 @@ export * from "./avatar";
 export * from "./convite";
 export * from "./participante";
 export * from "./usuario";
+//# sourceMappingURL=index.d.ts.map

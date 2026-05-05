@@ -20,3 +20,4 @@ export declare function normalizeApiBase(rawBase: string): string;
  *   stripApiSuffix("http://localhost:3001/api") // "http://localhost:3001"
  */
 export declare function stripApiSuffix(apiBase: string): string;
+//# sourceMappingURL=url.d.ts.map

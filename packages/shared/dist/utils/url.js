@@ -1,7 +1,3 @@
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.normalizeApiBase = normalizeApiBase;
-exports.stripApiSuffix = stripApiSuffix;
 /**
  * Normaliza uma URL base do backend garantindo que termina com `/api`.
  *
@@ -13,7 +9,7 @@ exports.stripApiSuffix = stripApiSuffix;
  *   normalizeApiBase("http://localhost:3001/api") // "http://localhost:3001/api"
  *   normalizeApiBase("http://localhost:3001/")    // "http://localhost:3001/api"
  */
-function normalizeApiBase(rawBase) {
+export function normalizeApiBase(rawBase) {
     const trimmed = rawBase.replace(/\/+$/, "");
     return trimmed.endsWith("/api") ? trimmed : `${trimmed}/api`;
 }
@@ -26,6 +22,6 @@ function normalizeApiBase(rawBase) {
  * @example
  *   stripApiSuffix("http://localhost:3001/api") // "http://localhost:3001"
  */
-function stripApiSuffix(apiBase) {
+export function stripApiSuffix(apiBase) {
     return apiBase.replace(/\/api$/, "");
 }

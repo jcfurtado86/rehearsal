@@ -10,3 +10,4 @@ export declare const UsuarioSchema: z.ZodObject<{
     banned: z.ZodOptional<z.ZodNullable<z.ZodBoolean>>;
 }, z.core.$strip>;
 export type Usuario = z.infer<typeof UsuarioSchema>;
+//# sourceMappingURL=usuario.d.ts.map

@@ -9,3 +9,4 @@ export declare const ParticipanteSchema: z.ZodObject<{
     atualizadoEm: z.ZodOptional<z.ZodString>;
 }, z.core.$strip>;
 export type Participante = z.infer<typeof ParticipanteSchema>;
+//# sourceMappingURL=participante.d.ts.map

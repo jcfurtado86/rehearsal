@@ -25,3 +25,4 @@ export declare const MensagemInputSchema: z.ZodObject<{
 }, z.core.$strip>;
 export type Mensagem = z.infer<typeof MensagemSchema>;
 export type MensagemInput = z.infer<typeof MensagemInputSchema>;
+//# sourceMappingURL=mensagem.d.ts.map

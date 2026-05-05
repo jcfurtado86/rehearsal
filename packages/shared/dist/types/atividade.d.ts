@@ -131,3 +131,4 @@ export declare const SubmissaoSchema: z.ZodObject<{
 export type Atividade = z.infer<typeof AtividadeSchema>;
 export type RespostaAtividade = z.infer<typeof RespostaAtividadeSchema>;
 export type Submissao = z.infer<typeof SubmissaoSchema>;
+//# sourceMappingURL=atividade.d.ts.map

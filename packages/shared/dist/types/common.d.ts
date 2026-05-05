@@ -29,3 +29,4 @@ export type ChatPapel = z.infer<typeof ChatPapelSchema>;
 export type ModoSala = z.infer<typeof ModoSalaSchema>;
 export type TipoAtividade = z.infer<typeof TipoAtividadeSchema>;
 export type UserRole = z.infer<typeof UserRoleSchema>;
+//# sourceMappingURL=common.d.ts.map

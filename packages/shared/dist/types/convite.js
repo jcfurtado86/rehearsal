@@ -1,18 +1,15 @@
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.ConviteSchema = void 0;
-const zod_1 = require("zod");
-exports.ConviteSchema = zod_1.z.object({
-    id: zod_1.z.string(),
-    salaId: zod_1.z.string(),
-    criadoPorId: zod_1.z.string(),
-    tokenHash: zod_1.z.string(),
-    descricao: zod_1.z.string().nullable(),
-    maxUsos: zod_1.z.number().nullable(),
-    usosRealizados: zod_1.z.number(),
-    expiraEm: zod_1.z.string().nullable(),
-    revogadoEm: zod_1.z.string().nullable(),
-    ativo: zod_1.z.boolean(),
-    criadoEm: zod_1.z.string().optional(),
-    atualizadoEm: zod_1.z.string().optional(),
+import { z } from "zod";
+export const ConviteSchema = z.object({
+    id: z.string(),
+    salaId: z.string(),
+    criadoPorId: z.string(),
+    tokenHash: z.string(),
+    descricao: z.string().nullable(),
+    maxUsos: z.number().nullable(),
+    usosRealizados: z.number(),
+    expiraEm: z.string().nullable(),
+    revogadoEm: z.string().nullable(),
+    ativo: z.boolean(),
+    criadoEm: z.string().optional(),
+    atualizadoEm: z.string().optional(),
 });
