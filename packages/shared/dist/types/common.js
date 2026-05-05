@@ -1,0 +1,11 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.UserRoleSchema = exports.TipoAtividadeSchema = exports.ModoSalaSchema = exports.ChatPapelSchema = exports.ChatRoleSchema = exports.JsonObjectSchema = exports.JsonValueSchema = void 0;
+const zod_1 = require("zod");
+exports.JsonValueSchema = zod_1.z.lazy(() => zod_1.z.union([zod_1.z.string(), zod_1.z.number(), zod_1.z.boolean(), zod_1.z.null(), zod_1.z.array(exports.JsonValueSchema), zod_1.z.record(zod_1.z.string(), exports.JsonValueSchema)]));
+exports.JsonObjectSchema = zod_1.z.record(zod_1.z.string(), exports.JsonValueSchema);
+exports.ChatRoleSchema = zod_1.z.enum(["user", "assistant", "system"]);
+exports.ChatPapelSchema = zod_1.z.enum(["usuario", "assistente", "sistema"]);
+exports.ModoSalaSchema = zod_1.z.enum(["api", "servidor_local"]);
+exports.TipoAtividadeSchema = zod_1.z.literal("texto_com_pergunta");
+exports.UserRoleSchema = zod_1.z.enum(["user", "admin"]);

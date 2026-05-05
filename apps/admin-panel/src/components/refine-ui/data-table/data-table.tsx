@@ -4,10 +4,15 @@ import type { BaseRecord, HttpError } from "@refinedev/core";
 import type { UseTableReturnType } from "@refinedev/react-table";
 import type { Column } from "@tanstack/react-table";
 import { flexRender } from "@tanstack/react-table";
-import { Loader2 } from "lucide-react";
+import { AlertCircle, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { DataTablePagination } from "@/components/refine-ui/data-table/data-table-pagination";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/components/ui/alert";
 import {
   Table,
   TableBody,
@@ -40,6 +45,8 @@ export function DataTable<TData extends BaseRecord>({
   const columns = getAllColumns();
   const leafColumns = table.reactTable.getAllLeafColumns();
   const isLoading = tableQuery.isLoading;
+  const isError = tableQuery.isError;
+  const errorMessage = getTableErrorMessage(tableQuery.error);
 
   const tableContainerRef = useRef<HTMLDivElement>(null);
   const tableRef = useRef<HTMLTableElement>(null);
@@ -159,6 +166,11 @@ export function DataTable<TData extends BaseRecord>({
                   </TableCell>
                 </TableRow>
               </>
+            ) : isError ? (
+              <DataTableError
+                columnsLength={columns.length}
+                message={errorMessage}
+              />
             ) : getRowModel().rows?.length ? (
               getRowModel().rows.map((row) => {
                 return (
@@ -209,6 +221,41 @@ export function DataTable<TData extends BaseRecord>({
         />
       )}
     </div>
+  );
+}
+
+function getTableErrorMessage(error: unknown) {
+  if (!error) return "Failed to load data from the API.";
+  if (typeof error === "string") return error;
+  if (typeof error === "object") {
+    const maybeMessage =
+      "message" in error && typeof error.message === "string"
+        ? error.message
+        : null;
+    if (maybeMessage) return maybeMessage;
+  }
+  return "Failed to load data from the API.";
+}
+
+function DataTableError({
+  columnsLength,
+  message,
+}: {
+  columnsLength: number;
+  message: string;
+}) {
+  return (
+    <TableRow className="hover:bg-transparent">
+      <TableCell colSpan={columnsLength} className="p-6">
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>Could not load table data</AlertTitle>
+          <AlertDescription>
+            <p>{message}</p>
+          </AlertDescription>
+        </Alert>
+      </TableCell>
+    </TableRow>
   );
 }
 

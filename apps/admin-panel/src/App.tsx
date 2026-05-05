@@ -1,5 +1,4 @@
-import { Authenticated, Refine } from "@refinedev/core";
-import type { AuthProvider } from "@refinedev/core";
+import { Refine } from "@refinedev/core";
 import { DevtoolsPanel, DevtoolsProvider } from "@refinedev/devtools";
 import { RefineKbar, RefineKbarProvider } from "@refinedev/kbar";
 
@@ -8,10 +7,9 @@ import routerProvider, {
   NavigateToResource,
   UnsavedChangesNotifier,
 } from "@refinedev/react-router";
-import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router";
+import { BrowserRouter, Route, Routes } from "react-router";
 import { MessageSquareText } from "lucide-react";
 import "./App.css";
-import { ErrorComponent } from "./components/refine-ui/layout/error-component";
 import { Layout } from "./components/refine-ui/layout/layout";
 import { Toaster } from "./components/refine-ui/notification/toaster";
 import { useNotificationProvider } from "./components/refine-ui/notification/use-notification-provider";
@@ -39,16 +37,6 @@ import {
   MensagemList,
   MensagemShow,
 } from "./pages/mensagens";
-import {
-  UsuarioCreate,
-  UsuarioEdit,
-  UsuarioList,
-  UsuarioShow,
-} from "./pages/usuarios";
-import { ForgotPassword } from "./pages/forgot-password";
-import { Login } from "./pages/login";
-import { Register } from "./pages/register";
-import { authProvider } from "./providers/auth-provider";
 import { dataProvider } from "./providers/data";
 
 function App() {
@@ -60,7 +48,6 @@ function App() {
             <Refine
               notificationProvider={useNotificationProvider()}
               routerProvider={routerProvider}
-              authProvider={authProvider as AuthProvider}
               dataProvider={dataProvider as any}
               resources={[
                 {
@@ -102,16 +89,6 @@ function App() {
                     canDelete: true,
                   },
                 },
-                {
-                  name: "usuarios",
-                  list: "/usuarios",
-                  create: "/usuarios/create",
-                  edit: "/usuarios/edit/:id",
-                  show: "/usuarios/show/:id",
-                  meta: {
-                    canDelete: true,
-                  },
-                },
               ]}
               options={{
                 syncWithLocation: true,
@@ -124,21 +101,7 @@ function App() {
               }}
             >
               <Routes>
-                <Route path="/login" element={<Login />} />
-                <Route path="/register" element={<Register />} />
-                <Route path="/forgot-password" element={<ForgotPassword />} />
-                <Route
-                  element={
-                    <Authenticated
-                      key="authenticated"
-                      fallback={<Navigate to="/login" replace />}
-                    >
-                      <Layout>
-                        <Outlet />
-                      </Layout>
-                    </Authenticated>
-                  }
-                >
+                <Route element={<Layout />}>
                   <Route
                     index
                     element={<NavigateToResource resource="salas" />}
@@ -169,13 +132,6 @@ function App() {
                     <Route path="edit/:id" element={<MensagemEdit />} />
                     <Route path="show/:id" element={<MensagemShow />} />
                   </Route>
-                  <Route path="/usuarios">
-                    <Route index element={<UsuarioList />} />
-                    <Route path="create" element={<UsuarioCreate />} />
-                    <Route path="edit/:id" element={<UsuarioEdit />} />
-                    <Route path="show/:id" element={<UsuarioShow />} />
-                  </Route>
-                  <Route path="*" element={<ErrorComponent />} />
                 </Route>
               </Routes>
 

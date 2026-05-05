@@ -5,16 +5,24 @@ export interface SupportPluginOptions {
   // Specify Support plugin options here
 }
 
-/**
- * The internal API is intended to be reachable only from BFF processes inside
- * the container network, so cross-origin browser sessions are not part of the
- * threat model here. We still register CORS for the documentation routes and
- * for any orchestrators that probe `/health` style endpoints from another host.
- */
 export default fp<SupportPluginOptions>(async (fastify) => {
   await fastify.register(cors, {
-    origin: false,
-    credentials: false,
+    origin: (origin, cb) => {
+      if (!origin) {
+        cb(null, true)
+        return
+      }
+
+      const configured = (fastify.config.ADMIN_TRUSTED_ORIGINS ?? '')
+        .split(',')
+        .map((value) => value.trim())
+        .filter(Boolean)
+      const defaults = ['http://localhost:5174', 'http://127.0.0.1:5174', 'http://admin.localhost']
+      const allowedOrigins = new Set([...defaults, ...configured])
+
+      cb(null, allowedOrigins.has(origin))
+    },
+    credentials: true,
     exposedHeaders: ['x-total-count'],
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   })

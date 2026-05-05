@@ -1,14 +1,15 @@
 "use client";
 
+import { ApiConnectionStatus } from "@/components/refine-ui/layout/api-connection-status";
 import { Header } from "@/components/refine-ui/layout/header";
 import { ThemeProvider } from "@/components/refine-ui/theme/theme-provider";
 import { Card } from "@/components/ui/card";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
-import type { PropsWithChildren } from "react";
+import { Outlet } from "react-router";
 import { Sidebar } from "./sidebar";
 
-export function Layout({ children }: PropsWithChildren) {
+export function Layout() {
   return (
     <ThemeProvider>
       <SidebarProvider>
@@ -32,8 +33,9 @@ export function Layout({ children }: PropsWithChildren) {
               "lg:pt-6"
             )}
           >
+            <ApiConnectionStatus />
             <Card className="border-border/60 bg-card/85 px-4 py-5 shadow-sm backdrop-blur md:px-6 md:py-6">
-              {children}
+              <Outlet />
             </Card>
           </main>
         </SidebarInset>

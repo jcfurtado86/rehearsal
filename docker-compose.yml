@@ -1,54 +1,126 @@
 name: talkora
 
 services:
+  traefik:
+    image: traefik:v3.4
+    restart: unless-stopped
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:80
+    ports:
+      - ${TRAEFIK_HTTP_PORT:-80}:80
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - edge
+
   db:
-    extends:
-      file: ./apps/api/docker-compose.yml
-      service: db
+    image: postgres:18.3
+    restart: always
+    shm_size: 512mb
+    environment:
+      POSTGRES_PASSWORD: password
+      POSTGRES_USER: postgres
+      POSTGRES_DB: postgres
+      PGDATA: /var/lib/postgresql/18/docker
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    volumes:
+      - db_data:/var/lib/postgresql
+    networks:
+      - backend
 
   api:
-    extends:
-      file: ./apps/api/docker-compose.yml
-      service: api
     build:
       context: .
       dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:password@db:5432/postgres}
+      NODE_ENV: production
+      DATABASE_URL: ${DOCKER_DATABASE_URL:-postgresql://postgres:password@db:5432/postgres}
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-change-me-at-least-16-chars}
+      ADMIN_TRUSTED_ORIGINS: ${ADMIN_TRUSTED_ORIGINS:-http://${ADMIN_HOST:-admin.localhost}}
+      HOST: 0.0.0.0
       PORT: 3001
-    ports:
-      - 3001:3001
     depends_on:
       db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:3001/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=talkora_edge
+      - traefik.http.routers.admin-api.rule=Host(`${ADMIN_HOST:-admin.localhost}`) && PathPrefix(`/api`)
+      - traefik.http.routers.admin-api.entrypoints=web
+      - traefik.http.routers.admin-api.priority=100
+      - traefik.http.services.admin-api.loadbalancer.server.port=3001
+    networks:
+      - edge
+      - backend
 
   web:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
       args:
-        VITE_APP_BACKEND: ${VITE_APP_BACKEND:-http://api:3001}
+        VITE_APP_BACKEND: ${VITE_APP_BACKEND:-http://${WEB_HOST:-web.localhost}}
         VITE_DEBUG_AI_MODE: ${VITE_DEBUG_AI_MODE:-true}
     restart: unless-stopped
-    ports:
-      - 3000:80
+    environment:
+      DATABASE_URL: ${DOCKER_DATABASE_URL:-postgresql://postgres:password@db:5432/postgres}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-change-me-at-least-16-chars}
+      WEB_TRUSTED_ORIGINS: ${WEB_TRUSTED_ORIGINS:-http://${WEB_HOST:-web.localhost},http://${ADMIN_HOST:-admin.localhost}}
+      INTERNAL_API_URL: http://api:3001
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-change-me-at-least-16-chars}
+      HOST: 0.0.0.0
+      PORT: 3000
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=talkora_edge
+      - traefik.http.routers.web.rule=Host(`${WEB_HOST:-web.localhost}`)
+      - traefik.http.routers.web.entrypoints=web
+      - traefik.http.services.web.loadbalancer.server.port=3000
     depends_on:
       api:
-        condition: service_started
+        condition: service_healthy
+    networks:
+      - edge
+      - backend
 
   admin-panel:
     build:
       context: .
       dockerfile: apps/admin-panel/Dockerfile
       args:
-        VITE_API_URL: ${VITE_API_URL:-http://api:3001/api}
+        VITE_API_URL: ${VITE_API_URL:-http://${ADMIN_HOST:-admin.localhost}/api}
     restart: unless-stopped
-    ports:
-      - 4174:80
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=talkora_edge
+      - traefik.http.routers.admin.rule=Host(`${ADMIN_HOST:-admin.localhost}`) && !PathPrefix(`/api`)
+      - traefik.http.routers.admin.entrypoints=web
+      - traefik.http.routers.admin.priority=10
+      - traefik.http.services.admin.loadbalancer.server.port=80
     depends_on:
       api:
-        condition: service_started
+        condition: service_healthy
+    networks:
+      - edge
 
 volumes:
   db_data:
+
+networks:
+  edge:
+    name: talkora_edge
+  backend:
+    name: talkora_backend

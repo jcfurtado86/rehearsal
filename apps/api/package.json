@@ -8,8 +8,8 @@
   },
   "packageManager": "bun@1.2.0",
   "scripts": {
-    "start": "npm run build && node dist/server.js",
-    "build": "tsc",
+    "start": "bun run src/server.ts",
+    "build": "tsc -p tsconfig.build.json",
     "watch": "tsc -w",
     "check-types": "tsc --noEmit",
     "dev": "tsx --env-file=.env ./src/server.ts",

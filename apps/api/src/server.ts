@@ -76,7 +76,10 @@ async function init() {
 
   try {
     // Start listening.
-    await app.listen({ port: process.env.PORT ? Number(process.env.PORT) : 3001 })
+    await app.listen({
+      host: process.env.HOST ?? '0.0.0.0',
+      port: process.env.PORT ? Number(process.env.PORT) : 3001
+    })
   } catch (err) {
     app.log.error(err)
     process.exit(1)

@@ -7,6 +7,7 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import { fileURLToPath, URL } from "node:url";
 import { validateServerEnv } from "./src/config/env";
 import { viteStaticCopy } from "vite-plugin-static-copy";
+import { nitro } from 'nitro/vite'
 
 export default defineConfig(({ mode }) => {
 	const loadedEnv = loadEnv(mode, process.cwd(), "");
@@ -18,6 +19,7 @@ export default defineConfig(({ mode }) => {
 			tsConfigPaths(),
 			devtools(),
 			tanstackStart(),
+			nitro(),
 			viteReact(),
 			tailwindcss(),
 			viteStaticCopy({

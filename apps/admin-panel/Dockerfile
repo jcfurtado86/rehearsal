@@ -4,17 +4,22 @@ WORKDIR /app
 
 FROM base AS pruner
 RUN apk add --no-cache libc6-compat
+RUN bun add -g turbo
 COPY . .
-RUN bunx turbo prune admin-panel --docker
+RUN turbo prune admin-panel --docker
+
+FROM base AS installer
+COPY --from=pruner /app/out/json/ .
+COPY --from=pruner /app/out/bun.lock ./bun.lock
+RUN bun install --frozen-lockfile
 
 FROM base AS builder
 ARG VITE_API_URL=http://api:3001/api
 ENV VITE_API_URL=$VITE_API_URL
 
+COPY --from=installer /app/node_modules ./node_modules
 COPY --from=pruner /app/out/full/ .
-COPY --from=pruner /app/out/bun.lock ./bun.lock
-RUN bun install --frozen-lockfile
-RUN bun run --cwd apps/admin-panel refine build
+RUN bun run --cwd apps/admin-panel build
 
 FROM nginx:1.27-alpine AS runner
 COPY --from=builder /app/apps/admin-panel/dist /usr/share/nginx/html

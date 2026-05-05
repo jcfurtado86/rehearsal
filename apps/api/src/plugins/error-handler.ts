@@ -10,6 +10,11 @@ const errorHandlerPlugin: FastifyPluginAsync = async (app) => {
       return reply.code(error.statusCode).send({ message: error.message })
     }
 
+    if ((error as NodeJS.ErrnoException).code === 'ECONNREFUSED') {
+      request.log.error(error)
+      return reply.code(503).send({ message: 'Database is unavailable' })
+    }
+
     if (hasZodFastifySchemaValidationErrors(error)) {
       const first = error.validation[0]
       const msg = first?.message ?? 'Request validation failed'

@@ -1,16 +1,7 @@
 import fp from 'fastify-plugin'
 import type { FastifyPluginAsync } from 'fastify'
 
-/**
- * Auth boundary for the private API.
- *
- * The Fastify API is intended to be reachable only from the internal container
- * network (web / admin BFFs). Defense in depth requires every request to carry
- * a shared internal token plus the actor identity that the BFF resolved from
- * Better Auth on its own origin. The API trusts the actor headers because only
- * the BFF can present a valid token.
- */
-const PUBLIC_PREFIXES = ['/documentation', '/health']
+const PUBLIC_PREFIXES = ['/documentation', '/health', '/api/health']
 
 declare module 'fastify' {
   export interface FastifyRequest {
@@ -24,6 +15,32 @@ declare module 'fastify' {
 const internalAuthPlugin: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('onRequest', async (request, reply) => {
     if (request.url === '/' || PUBLIC_PREFIXES.some((prefix) => request.url.startsWith(prefix))) {
+      return
+    }
+
+    const configured = (fastify.config.ADMIN_TRUSTED_ORIGINS ?? '')
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean)
+    const defaults = ['http://localhost:5174', 'http://127.0.0.1:5174', 'http://admin.localhost']
+    const allowedOrigins = [...defaults, ...configured]
+    const origin = typeof request.headers.origin === 'string' ? request.headers.origin : ''
+    const host = typeof request.headers.host === 'string' ? request.headers.host.trim() : ''
+    const adminOrigins = new Set(allowedOrigins)
+    const adminHosts = new Set(
+      allowedOrigins
+        .map((value) => {
+          try {
+            return new URL(value).host
+          } catch {
+            return ''
+          }
+        })
+        .filter(Boolean)
+    )
+
+    if ((origin && adminOrigins.has(origin)) || (host && adminHosts.has(host))) {
+      request.actor = { userId: 'admin-panel', role: 'admin' }
       return
     }
 

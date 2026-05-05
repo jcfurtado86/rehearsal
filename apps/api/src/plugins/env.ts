@@ -6,6 +6,7 @@ declare module 'fastify' {
     config: {
       DATABASE_URL: string,
       INTERNAL_API_TOKEN: string,
+      ADMIN_TRUSTED_ORIGINS?: string,
     };
   }
 }
@@ -20,6 +21,9 @@ export const envSchema = {
     INTERNAL_API_TOKEN: {
       type: 'string',
       minLength: 16,
+    },
+    ADMIN_TRUSTED_ORIGINS: {
+      type: 'string',
     },
   },
 }
