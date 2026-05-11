@@ -44,8 +44,12 @@ export const loadParticipatedSalas = createServerFn({ method: "POST" })
 					concluidoEm: concluidoMap.get(s.id) ?? null,
 				}))
 				.sort((a, b) => {
-					const aCreated = a.sala.criadoEm ? new Date(a.sala.criadoEm).getTime() : 0;
-					const bCreated = b.sala.criadoEm ? new Date(b.sala.criadoEm).getTime() : 0;
+					const aCreated = a.sala.criadoEm
+						? new Date(a.sala.criadoEm).getTime()
+						: 0;
+					const bCreated = b.sala.criadoEm
+						? new Date(b.sala.criadoEm).getTime()
+						: 0;
 					return bCreated - aCreated;
 				});
 
@@ -54,7 +58,8 @@ export const loadParticipatedSalas = createServerFn({ method: "POST" })
 			console.error("[loadParticipatedSalas] Erro:", error);
 			return {
 				salas: [],
-				error: "Não foi possível carregar as salas. Tente novamente mais tarde.",
+				error:
+					"Não foi possível carregar as salas. Tente novamente mais tarde.",
 			};
 		}
 	});
@@ -76,7 +81,8 @@ export const loadActiveSalas = createServerFn({ method: "POST" })
 			console.error("[loadActiveSalas] Erro ao carregar salas:", error);
 			return {
 				activeSalas: [],
-				error: "Não foi possível carregar as salas. Tente novamente mais tarde.",
+				error:
+					"Não foi possível carregar as salas. Tente novamente mais tarde.",
 			};
 		}
 	});

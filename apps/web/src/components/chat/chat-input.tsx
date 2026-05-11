@@ -45,9 +45,7 @@ export function ChatInput({
 						onChange={(e) => setValue(e.target.value)}
 						onKeyDown={handleKeyDown}
 						placeholder={
-							isFinished
-								? "Sessão finalizada."
-								: "Digite sua mensagem..."
+							isFinished ? "Sessão finalizada." : "Digite sua mensagem..."
 						}
 						rows={1}
 						className="flex-1 resize-none bg-transparent py-2.5 px-2 font-sans text-[13px] leading-relaxed text-foreground placeholder:text-muted-foreground/50 focus:outline-none"

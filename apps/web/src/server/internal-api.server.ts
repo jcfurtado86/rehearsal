@@ -108,7 +108,10 @@ export async function getSala(actor: Actor, salaId: string) {
 }
 
 export async function getSalaByCodigoConvite(actor: Actor, codigo: string) {
-	return internalRequest<Sala>(actor, `/salas/resolve?codigo=${encodeURIComponent(codigo)}`);
+	return internalRequest<Sala>(
+		actor,
+		`/salas/resolve?codigo=${encodeURIComponent(codigo)}`,
+	);
 }
 
 export async function patchSala(
@@ -199,7 +202,10 @@ export async function submitSalaAtividade(
 	});
 }
 
-export async function listParticipantes(actor: Actor, params: { usuarioId?: string } = {}) {
+export async function listParticipantes(
+	actor: Actor,
+	params: { usuarioId?: string } = {},
+) {
 	const query = new URLSearchParams();
 	if (params.usuarioId) query.set("usuarioId", params.usuarioId);
 	const qs = query.toString();

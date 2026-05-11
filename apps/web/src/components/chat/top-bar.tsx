@@ -247,13 +247,7 @@ function InstrucoesModal() {
 	);
 }
 
-function InstructionBlock({
-	title,
-	body,
-}: {
-	title: string;
-	body: string;
-}) {
+function InstructionBlock({ title, body }: { title: string; body: string }) {
 	return (
 		<div className="rounded-lg border border-border/60 bg-secondary/35 px-4 py-3">
 			<p className="font-sans text-[11px] font-semibold uppercase tracking-wide text-foreground">

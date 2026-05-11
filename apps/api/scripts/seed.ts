@@ -220,6 +220,14 @@ async function main() {
 				],
 			);
 
+			// Link the seed user as participant so it shows under "Suas Salas"
+			await client.query(
+				`INSERT INTO salas_participantes (sala_id, usuario_id)
+         VALUES ($1::uuid, $2)
+         ON CONFLICT (sala_id, usuario_id) DO NOTHING`,
+				[DEFAULTS.salaId, ownerUserId],
+			);
+
 			// Readable invite for demo
 			await client.query(
 				`INSERT INTO salas_convites (id, sala_id, criado_por_id, token_hash, descricao, max_usos, ativo)

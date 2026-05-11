@@ -209,13 +209,17 @@ export function useRealtimeMicrophone({
 				vadReadyRef.current = false;
 				useAudioStore.getState().setMicReady(false);
 				if (err instanceof DOMException && err.name === "NotAllowedError") {
-					useAudioStore.getState().setAudioInitError(
-						"Microfone bloqueado. Permita o acesso e toque na tela para tentar novamente.",
-					);
+					useAudioStore
+						.getState()
+						.setAudioInitError(
+							"Microfone bloqueado. Permita o acesso e toque na tela para tentar novamente.",
+						);
 				} else {
-					useAudioStore.getState().setAudioInitError(
-						err instanceof Error ? err.message : "Erro ao iniciar microfone",
-					);
+					useAudioStore
+						.getState()
+						.setAudioInitError(
+							err instanceof Error ? err.message : "Erro ao iniciar microfone",
+						);
 				}
 			});
 	}, [

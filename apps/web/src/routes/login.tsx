@@ -46,7 +46,9 @@ function LoginPage() {
 
 			navigate({ to: "/" });
 		} catch {
-			setAuthError("Não foi possível realizar o login. Tente novamente mais tarde.");
+			setAuthError(
+				"Não foi possível realizar o login. Tente novamente mais tarde.",
+			);
 		} finally {
 			setIsSigningIn(false);
 		}

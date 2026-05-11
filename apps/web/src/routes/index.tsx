@@ -2,10 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import type React from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { authClient } from "@/lib/auth-client";
-import {
-	loadParticipatedSalas,
-	type SalaEntry,
-} from "@/server/sala.functions";
+import { loadParticipatedSalas, type SalaEntry } from "@/server/sala.functions";
 
 export const Route = createFileRoute("/")({
 	loader: async () => {
@@ -22,7 +19,9 @@ function HomeComponent() {
 	const sessionInputRef = useRef<HTMLInputElement | null>(null);
 
 	const [sessionId, setSessionId] = useState("");
-	const [salasEntries, setSalasEntries] = useState<SalaEntry[]>(loaderData.salas);
+	const [salasEntries, setSalasEntries] = useState<SalaEntry[]>(
+		loaderData.salas,
+	);
 	const [isLoadingSalas, setIsLoadingSalas] = useState(false);
 	const [salasError, setSalasError] = useState<string | null>(loaderData.error);
 	const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -44,7 +43,9 @@ function HomeComponent() {
 				setSalasError(result.error);
 			} catch {
 				if (!active) return;
-				setSalasError("Não foi possível carregar as salas. Tente novamente mais tarde.");
+				setSalasError(
+					"Não foi possível carregar as salas. Tente novamente mais tarde.",
+				);
 			} finally {
 				if (active) setIsLoadingSalas(false);
 			}

@@ -108,9 +108,7 @@ export const ChatPanel = memo(function ChatPanel({
 						<div className="flex items-center gap-2 rounded-full border border-border/30 bg-secondary/50 px-3 py-1.5">
 							<div className="h-1 w-1 rounded-full bg-primary" />
 							<span className="font-sans text-[10px] text-muted-foreground">
-								{isSessionFinished
-									? "Sessão finalizada"
-									: "Sessão iniciada"}
+								{isSessionFinished ? "Sessão finalizada" : "Sessão iniciada"}
 							</span>
 							<div className="h-1 w-1 rounded-full bg-primary" />
 						</div>

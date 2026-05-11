@@ -154,14 +154,10 @@ function AtividadeRoute() {
 
 					return (
 						<Card key={a.id}>
-							<CardHeader>
-								<CardTitle className="font-slab text-base">
+							<CardHeader className="-mb-4">
+								<CardTitle className="font-slab text-base p-0 m-0">
 									{a.titulo}
 								</CardTitle>
-								<CardDescription className="font-sans text-xs">
-									Tipo: {a.tipo}
-									{a.ordem != null ? ` · Ordem ${a.ordem}` : ""}
-								</CardDescription>
 							</CardHeader>
 							<CardContent className="space-y-3">
 								{a.tipo === "texto_com_pergunta" && pergunta ? (
@@ -284,9 +280,8 @@ function AtividadeRoute() {
 									Todas as atividades respondidas!
 								</h3>
 								<p className="font-sans text-sm text-emerald-700 dark:text-emerald-300">
-									A sessão foi concluída. Você pode voltar ao chat
-									para conversar com o avatar ou retornar à página
-									inicial.
+									A sessão foi concluída. Você pode voltar ao chat para
+									conversar com o avatar ou retornar à página inicial.
 								</p>
 							</div>
 							<div className="flex gap-3">

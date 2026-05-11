@@ -100,7 +100,12 @@ function computeAudioLocked(state: {
 	isSessionTimeUp: boolean;
 	isAllAtividadesAnswered: boolean;
 }): boolean {
-	return !state.isSessionReady || state.isSalaPaused || state.isSessionTimeUp || state.isAllAtividadesAnswered;
+	return (
+		!state.isSessionReady ||
+		state.isSalaPaused ||
+		state.isSessionTimeUp ||
+		state.isAllAtividadesAnswered
+	);
 }
 
 function computeSessionFinished(state: {

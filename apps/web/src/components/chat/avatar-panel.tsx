@@ -18,8 +18,7 @@ export const AvatarPanel = memo(function AvatarPanel() {
 	const isSessionFinished = useChatStore((s) => s.isSessionFinished);
 
 	const isMicPipelineActive = !isMuted && isConnected && !isAudioLocked;
-	const isVadActive =
-		isMicPipelineActive && isUserSpeaking;
+	const isVadActive = isMicPipelineActive && isUserSpeaking;
 
 	const showMicHint = !hasUserInteracted && !isMuted && !isSessionFinished;
 	const showVoiceControls = !isSessionFinished;
@@ -39,9 +38,7 @@ export const AvatarPanel = memo(function AvatarPanel() {
 				{(audioInitError || showMicHint) && (
 					<div
 						className={`pointer-events-auto rounded-full px-3 py-1 text-xs text-white backdrop-blur-sm transition-opacity ${
-							audioInitError
-								? "bg-red-500/80"
-								: "bg-black/60"
+							audioInitError ? "bg-red-500/80" : "bg-black/60"
 						}`}
 					>
 						{audioInitError ?? "Toque na tela para ativar o microfone"}
