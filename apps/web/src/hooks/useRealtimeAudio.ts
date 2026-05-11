@@ -30,6 +30,28 @@ export function useRealtimeAudio(sessionId: string, enabled: boolean) {
 		sessionIdRef.current = sessionId;
 	}, [sessionId]);
 
+	// ── Track first user gesture so microphone permission can be requested ──
+	useEffect(() => {
+		let disposed = false;
+		const events = ["click", "touchstart", "keydown"] as const;
+
+		const handleInteraction = () => {
+			if (disposed) return;
+			const state = useAudioStore.getState();
+			if (!state.hasUserInteracted) {
+				state.setHasUserInteracted();
+			}
+			disposed = true;
+			events.forEach((e) => window.removeEventListener(e, handleInteraction));
+		};
+
+		events.forEach((e) => window.addEventListener(e, handleInteraction));
+		return () => {
+			disposed = true;
+			events.forEach((e) => window.removeEventListener(e, handleInteraction));
+		};
+	}, []);
+
 	const setLeiaSpeaking = useCallback(
 		(next: boolean) => {
 			const state = store.getState();

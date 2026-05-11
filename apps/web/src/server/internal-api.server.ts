@@ -199,6 +199,17 @@ export async function submitSalaAtividade(
 	});
 }
 
+export async function listParticipantes(actor: Actor, params: { usuarioId?: string } = {}) {
+	const query = new URLSearchParams();
+	if (params.usuarioId) query.set("usuarioId", params.usuarioId);
+	const qs = query.toString();
+	const list = await internalRequest<Participante[]>(
+		actor,
+		`/participantes${qs ? `?${qs}` : ""}`,
+	);
+	return list ?? [];
+}
+
 export async function loadSalaBootstrap(actor: Actor, salaId: string) {
 	const [sala, configuracao, atividades] = await Promise.all([
 		getSala(actor, salaId),

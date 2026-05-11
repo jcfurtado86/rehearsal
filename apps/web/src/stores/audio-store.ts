@@ -10,6 +10,7 @@ interface AudioStore {
 	isMicReady: boolean;
 	isAudioPlayerReady: boolean;
 	audioInitError: string | null;
+	hasUserInteracted: boolean;
 	isMuted: boolean;
 	isUserSpeaking: boolean;
 	isLeiaSpeaking: boolean;
@@ -29,6 +30,7 @@ interface AudioStore {
 	setMicReady: (v: boolean) => void;
 	setAudioPlayerReady: (v: boolean) => void;
 	setAudioInitError: (v: string | null) => void;
+	setHasUserInteracted: () => void;
 	setMuted: (v: boolean) => void;
 	setUserSpeaking: (v: boolean) => void;
 	setLeiaSpeaking: (v: boolean) => void;
@@ -52,6 +54,7 @@ const initialState = {
 	isMicReady: false,
 	isAudioPlayerReady: false,
 	audioInitError: null as string | null,
+	hasUserInteracted: false,
 	isMuted: false,
 	isUserSpeaking: false,
 	isLeiaSpeaking: false,
@@ -72,6 +75,7 @@ export const useAudioStore = create<AudioStore>((set) => ({
 	setMicReady: (v) => set({ isMicReady: v }),
 	setAudioPlayerReady: (v) => set({ isAudioPlayerReady: v }),
 	setAudioInitError: (v) => set({ audioInitError: v }),
+	setHasUserInteracted: () => set({ hasUserInteracted: true }),
 	setMuted: (v) => set({ isMuted: v }),
 	setUserSpeaking: (v) => set({ isUserSpeaking: v }),
 	setLeiaSpeaking: (v) => set({ isLeiaSpeaking: v }),

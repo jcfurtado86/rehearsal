@@ -1,4 +1,5 @@
 import { useShow } from "@refinedev/core";
+import { useEffect, useState } from "react";
 
 import { ShowView } from "@/components/refine-ui/views/show-view";
 import {
@@ -8,9 +9,33 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { REST_API_URL, WEB_APP_URL } from "@/providers/constants";
+import axios from "axios";
+
+interface AvatarOption {
+  id: string;
+  nome: string;
+  nomeModelo: string;
+}
 
 export const SalaConfiguracaoShow = () => {
   const { result: record } = useShow({});
+  const [avatar, setAvatar] = useState<AvatarOption | null>(null);
+
+  const avatarId = record?.avatarId as string | undefined;
+  const imagemFundo = record?.imagemFundo as string | undefined;
+
+  useEffect(() => {
+    if (!avatarId) return;
+    axios
+      .get(`${REST_API_URL}/avatares/${avatarId}`)
+      .then((r) => setAvatar(r.data))
+      .catch(() => setAvatar(null));
+  }, [avatarId]);
+
+  const backgroundPreviewUrl = imagemFundo
+    ? `${WEB_APP_URL}${imagemFundo}`
+    : null;
 
   return (
     <ShowView>
@@ -22,13 +47,27 @@ export const SalaConfiguracaoShow = () => {
         <CardContent className="space-y-3 text-sm">
           <div>
             <h4 className="font-medium">Avatar</h4>
-            <p className="text-muted-foreground">{String(record?.avatarId ?? "-")}</p>
+            <p className="text-muted-foreground">
+              {avatar ? `${avatar.nome} (${avatar.nomeModelo}.glb)` : String(record?.avatarId ?? "-")}
+            </p>
           </div>
           <div>
             <h4 className="font-medium">Imagem de fundo</h4>
             <p className="text-muted-foreground">
               {String(record?.imagemFundo ?? "-")}
             </p>
+            {backgroundPreviewUrl && (
+              <div className="mt-2">
+                <img
+                  src={backgroundPreviewUrl}
+                  alt="Preview do fundo"
+                  className="max-h-40 rounded border object-cover"
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).style.display = "none";
+                  }}
+                />
+              </div>
+            )}
           </div>
           <div>
             <h4 className="font-medium">Modo</h4>

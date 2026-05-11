@@ -13,13 +13,13 @@ export const SessionTimer = memo(function SessionTimer() {
 	const deadlineMs = useChatStore((s) => s.sessionDeadlineMs);
 	const effectiveMin = useChatStore((s) => s.effectiveDuracaoMinutos);
 	const paused = useChatStore((s) => s.isSalaPaused);
-	const timeUp = useChatStore((s) => s.isSessionTimeUp);
+	const isSessionFinished = useChatStore((s) => s.isSessionFinished);
 	const sessionId = useChatStore((s) => s.sessionId);
 	const markSessionTimeUp = useChatStore((s) => s.markSessionTimeUp);
 	const [, setTick] = useState(0);
 
 	useEffect(() => {
-		if (deadlineMs == null) return;
+		if (deadlineMs == null || isSessionFinished) return;
 		const id = window.setInterval(() => {
 			setTick((t) => t + 1);
 			if (Date.now() >= deadlineMs) {
@@ -31,7 +31,7 @@ export const SessionTimer = memo(function SessionTimer() {
 			}
 		}, 1000);
 		return () => window.clearInterval(id);
-	}, [deadlineMs, markSessionTimeUp, sessionId]);
+	}, [deadlineMs, isSessionFinished, markSessionTimeUp, sessionId]);
 
 	if (deadlineMs == null) {
 		return null;
@@ -58,10 +58,10 @@ export const SessionTimer = memo(function SessionTimer() {
 					</span>
 				</div>
 			) : null}
-			{timeUp ? (
-				<div className="flex items-center gap-1 rounded-full border border-destructive/30 bg-destructive/10 px-1.5 py-0.5">
-					<span className="font-sans text-[9px] font-medium text-destructive">
-						Esgotado
+			{isSessionFinished ? (
+				<div className="flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5">
+					<span className="font-sans text-[9px] font-medium text-amber-800 dark:text-amber-200">
+						Finalizado
 					</span>
 				</div>
 			) : null}

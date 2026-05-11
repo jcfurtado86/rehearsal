@@ -71,18 +71,6 @@ export async function updateParticipanteConcluidoEm(
   return result.rows[0]
 }
 
-export async function forceConcluidoIfDeadlinePassed(
-  fastify: FastifyInstance,
-  participanteId: string
-): Promise<void> {
-  await fastify.pg.query(
-    `UPDATE salas_participantes
-     SET concluido_em = COALESCE(concluido_em, NOW())
-     WHERE id::text = $1`,
-    [participanteId]
-  )
-}
-
 export async function selectConfigBySalaId(fastify: FastifyInstance, salaId: string): Promise<DbRow | null> {
   const result = await fastify.pg.query<DbRow>('SELECT * FROM salas_configuracoes WHERE sala_id::text = $1', [salaId])
   if (result.rows.length === 0) return null

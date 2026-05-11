@@ -6,15 +6,12 @@ interface AvatarStore {
 	emotion: AvatarEmotion;
 	isAnimating: boolean;
 	isAvatarReady: boolean;
-	scenarioTitle: string;
-	scenarioDescription: string;
 	/** Public URL path to GLB under `public/models/`. */
 	modelPath: string;
 	/** Public URL path to background texture (e.g. `/bg2.png`). */
 	backgroundImage: string;
 	setEmotion: (emotion: AvatarEmotion) => void;
 	setAvatarReady: (ready: boolean) => void;
-	setScenario: (title: string, description?: string) => void;
 	setAvatarVisual: (modelPath: string, backgroundImage: string) => void;
 	reset: () => void;
 }
@@ -26,8 +23,6 @@ const initialState = {
 	emotion: "neutral" as AvatarEmotion,
 	isAnimating: false,
 	isAvatarReady: false,
-	scenarioTitle: "Sessao de Treino",
-	scenarioDescription: "",
 	modelPath: DEFAULT_MODEL_PATH,
 	backgroundImage: DEFAULT_BACKGROUND,
 };
@@ -45,12 +40,6 @@ export const useAvatarStore = create<AvatarStore>((set) => ({
 	},
 
 	setAvatarReady: (ready) => set({ isAvatarReady: ready }),
-
-	setScenario: (title, description) =>
-		set({
-			scenarioTitle: title,
-			scenarioDescription: description ?? "",
-		}),
 
 	setAvatarVisual: (modelPath, backgroundImage) =>
 		set({

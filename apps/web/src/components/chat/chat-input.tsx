@@ -6,9 +6,11 @@ import { Button } from "@/components/ui/button";
 export function ChatInput({
 	onSend,
 	disabled,
+	isFinished,
 }: {
 	onSend: (message: string) => void;
 	disabled?: boolean;
+	isFinished?: boolean;
 }) {
 	const [value, setValue] = useState("");
 	const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -42,7 +44,11 @@ export function ChatInput({
 						value={value}
 						onChange={(e) => setValue(e.target.value)}
 						onKeyDown={handleKeyDown}
-						placeholder="Digite sua mensagem..."
+						placeholder={
+							isFinished
+								? "Sessão finalizada."
+								: "Digite sua mensagem..."
+						}
 						rows={1}
 						className="flex-1 resize-none bg-transparent py-2.5 px-2 font-sans text-[13px] leading-relaxed text-foreground placeholder:text-muted-foreground/50 focus:outline-none"
 					/>

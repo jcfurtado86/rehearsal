@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, CheckCircle, Home } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -12,10 +12,12 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import type { RespostaAtividade, Submissao } from "@talkora/shared";
 import {
+	concluirSalaParticipanteFn,
 	listSalaSubmissoesFn,
 	submitSalaAtividadeFn,
 } from "@/server/chat.functions";
 import { getOrCreateSession } from "@/server/chat.functions";
+import { useChatStore } from "@/stores/chat-store";
 
 export const Route = createFileRoute("/chat/$sessionId/atividade")({
 	loader: async ({ params }) => {
@@ -36,18 +38,13 @@ function AtividadeRoute() {
 	const atividades = data.bootstrap?.atividades ?? [];
 	const salaNome = data.bootstrap?.sala?.nome ?? "Sala";
 	const participante = data.bootstrap?.participante ?? null;
-	const deadlineMs = participante?.deadlineEm
-		? new Date(participante.deadlineEm).getTime()
-		: null;
-	const initiallyClosed =
-		Boolean(participante?.concluidoEm) ||
-		(deadlineMs != null && Date.now() >= deadlineMs);
 
 	const [answers, setAnswers] = useState<Record<string, string>>({});
 	const [submissoes, setSubmissoes] = useState<Record<string, Submissao>>({});
 	const [savingId, setSavingId] = useState<string | null>(null);
 	const [status, setStatus] = useState<Record<string, string>>({});
-	const [isClosed, setIsClosed] = useState(initiallyClosed);
+	const [isClosed, setIsClosed] = useState(false);
+	const hasRequestedConclusionRef = useRef(Boolean(participante?.concluidoEm));
 
 	useEffect(() => {
 		let cancelled = false;
@@ -73,17 +70,30 @@ function AtividadeRoute() {
 		};
 	}, [data.sessionId]);
 
-	useEffect(() => {
-		if (deadlineMs == null || isClosed) return;
-		const timeoutMs = Math.max(0, deadlineMs - Date.now());
-		const id = window.setTimeout(() => setIsClosed(true), timeoutMs);
-		return () => window.clearTimeout(id);
-	}, [deadlineMs, isClosed]);
-
 	const submissoesCount = useMemo(
 		() => Object.keys(submissoes).length,
 		[submissoes],
 	);
+
+	const allAnswered =
+		atividades.length > 0 && submissoesCount >= atividades.length;
+
+	const setAllAtividadesAnswered = useChatStore(
+		(s) => s.setAllAtividadesAnswered,
+	);
+
+	useEffect(() => {
+		if (!allAnswered) return;
+		setIsClosed(true);
+		setAllAtividadesAnswered();
+		if (hasRequestedConclusionRef.current) return;
+		hasRequestedConclusionRef.current = true;
+		void concluirSalaParticipanteFn({
+			data: { sessionId: data.sessionId },
+		}).catch(() => {
+			hasRequestedConclusionRef.current = false;
+		});
+	}, [allAnswered, data.sessionId, setAllAtividadesAnswered]);
 
 	const handleSave = async (
 		atividadeId: string,
@@ -265,9 +275,44 @@ function AtividadeRoute() {
 					);
 				})}
 
+				{allAnswered ? (
+					<Card className="border-emerald-500/30 bg-emerald-50 dark:bg-emerald-950/20">
+						<CardContent className="flex flex-col items-center gap-3 py-8">
+							<CheckCircle className="h-10 w-10 text-emerald-600 dark:text-emerald-400" />
+							<div className="text-center space-y-1">
+								<h3 className="font-slab text-lg font-bold text-emerald-800 dark:text-emerald-200">
+									Todas as atividades respondidas!
+								</h3>
+								<p className="font-sans text-sm text-emerald-700 dark:text-emerald-300">
+									A sessão foi concluída. Você pode voltar ao chat
+									para conversar com o avatar ou retornar à página
+									inicial.
+								</p>
+							</div>
+							<div className="flex gap-3">
+								<Button asChild variant="outline" size="sm">
+									<Link
+										to="/chat/$sessionId"
+										params={{ sessionId: data.sessionId }}
+									>
+										<ArrowLeft className="h-4 w-4 mr-1" />
+										Voltar ao chat
+									</Link>
+								</Button>
+								<Button asChild size="sm">
+									<Link to="/">
+										<Home className="h-4 w-4 mr-1" />
+										Ir para Suas Salas
+									</Link>
+								</Button>
+							</div>
+						</CardContent>
+					</Card>
+				) : null}
+
 				{isClosed ? (
 					<p className="font-sans text-xs text-muted-foreground">
-						O tempo da sala acabou. As atividades estão bloqueadas.
+						Todas as atividades desta sala já foram respondidas.
 					</p>
 				) : null}
 			</main>

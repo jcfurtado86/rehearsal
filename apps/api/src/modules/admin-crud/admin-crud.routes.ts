@@ -19,6 +19,15 @@ type CrudResourceConfig = {
 
 const crudBodySchema = z.record(z.string(), z.unknown()).default({})
 
+const BACKGROUNDS = [
+  { path: '/bg1.png', nome: 'Background 1 (Sala)' },
+  { path: '/bg2.png', nome: 'Background 2 (Padrão)' },
+  { path: '/background-1.jpg', nome: 'Background 3' },
+  { path: '/background-2.jpg', nome: 'Background 4' },
+  { path: '/background-3.jpg', nome: 'Background 5' },
+  { path: '/background-4.jpg', nome: 'Background 6' },
+]
+
 const resources: CrudResourceConfig[] = [
   {
     resource: 'salas',
@@ -106,19 +115,42 @@ const resources: CrudResourceConfig[] = [
 ]
 
 const adminCrudRoutes: FastifyPluginAsyncZod = async (fastify) => {
+  fastify.get('/backgrounds', async () => {
+    return BACKGROUNDS
+  })
+
   for (const config of resources) {
     const { resource, table, idColumn = 'id', fieldMap, sortableColumns, defaultSortColumn } = config
 
     fastify.get(
       `/${resource}`,
-      { schema: { querystring: listQuerySchema } },
+      { schema: { querystring: listQuerySchema.passthrough() } },
       async (request, reply) => {
-        const query = request.query
+        const query = request.query as Record<string, unknown>
         const ids = normalizeIdsFromQuery(query)
+
+        const whereValues: unknown[] = []
+        const whereParts: string[] = []
+
         if (ids.length > 0) {
+          whereValues.push(ids)
+          whereParts.push(`${quoteColumn(idColumn)}::text = ANY($${whereValues.length}::text[])`)
+        }
+
+        for (const [apiField, dbColumn] of Object.entries(fieldMap)) {
+          const raw = query[apiField]
+          if (raw !== undefined && raw !== null && String(raw).length > 0) {
+            whereValues.push(String(raw))
+            whereParts.push(`${quoteColumn(dbColumn)}::text = $${whereValues.length}`)
+          }
+        }
+
+        const whereClause = whereParts.length > 0 ? ` WHERE ${whereParts.join(' AND ')}` : ''
+
+        if (ids.length > 0 && whereParts.length === 1) {
           const manyResult = await fastify.pg.query<DbRow>(
-            `SELECT * FROM ${table} WHERE ${quoteColumn(idColumn)}::text = ANY($1::text[])`,
-            [ids]
+            `SELECT * FROM ${table}${whereClause}`,
+            whereValues
           )
           return manyResult.rows.map((row) => toApiRow(row, fieldMap))
         }
@@ -129,21 +161,24 @@ const adminCrudRoutes: FastifyPluginAsyncZod = async (fastify) => {
         const sortColumn = sortableColumns.includes(sort ?? '') ? (sort as string) : defaultSortColumn
         const sortDirection = order?.toLowerCase() === 'asc' ? 'ASC' : 'DESC'
 
-        const countResult = await fastify.pg.query<{ count: string }>(`SELECT COUNT(*)::text AS count FROM ${table}`)
+        const countResult = await fastify.pg.query<{ count: string }>(
+          `SELECT COUNT(*)::text AS count FROM ${table}${whereClause}`,
+          whereValues
+        )
         const total = Number.parseInt(countResult.rows[0]?.count ?? '0', 10)
 
-        const queryParams: unknown[] = []
-        let listSql = `SELECT * FROM ${table} ORDER BY ${quoteColumn(sortColumn)} ${sortDirection}`
+        const listValues = [...whereValues]
+        let listSql = `SELECT * FROM ${table}${whereClause} ORDER BY ${quoteColumn(sortColumn)} ${sortDirection}`
         if (limit !== undefined && limit > 0) {
-          queryParams.push(limit)
-          listSql += ` LIMIT $${queryParams.length}`
+          listValues.push(limit)
+          listSql += ` LIMIT $${listValues.length}`
         }
         if (offset > 0) {
-          queryParams.push(offset)
-          listSql += ` OFFSET $${queryParams.length}`
+          listValues.push(offset)
+          listSql += ` OFFSET $${listValues.length}`
         }
 
-        const listResult = await fastify.pg.query<DbRow>(listSql, queryParams)
+        const listResult = await fastify.pg.query<DbRow>(listSql, listValues)
         reply.header('x-total-count', String(total))
         return listResult.rows.map((row) => toApiRow(row, fieldMap))
       }

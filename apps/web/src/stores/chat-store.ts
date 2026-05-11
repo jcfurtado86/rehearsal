@@ -19,10 +19,16 @@ interface ChatStore {
 	isSessionLoading: boolean;
 	isSessionReady: boolean;
 	sessionLoadError: string | null;
-	/** Sala em pausa: bloqueia microfone e mensagens. */
+	/** Sala em pausa: bloqueia a interação no chat. */
 	isSalaPaused: boolean;
-	/** Tempo da sessão (desde entrada na sala) esgotado. */
+	/** Tempo da sessão de interação esgotado. */
 	isSessionTimeUp: boolean;
+	/** Todas as atividades foram respondidas. */
+	isAllAtividadesAnswered: boolean;
+	/** Sessão de chat finalizada (tempo esgotado OU atividades concluídas). */
+	isSessionFinished: boolean;
+	/** Bloqueia microfone/áudio. */
+	isAudioLocked: boolean;
 	/** Timestamp alvo (ms) para fim do tempo; derivado de `duracaoMinutos` (default 10). */
 	sessionDeadlineMs: number | null;
 	/** Minutos usados no timer (API ou default). */
@@ -39,7 +45,7 @@ interface ChatStore {
 	beginSessionHydration: (sessionId: string) => void;
 	completeSessionHydration: (messages: ChatMessage[]) => void;
 	failSessionHydration: (error: string) => void;
-	/** Recalcula `isInteractionLocked` a partir de sessão / pausa / tempo. */
+	/** Recalcula bloqueios do chat e do áudio a partir do estado da sessão. */
 	syncInteractionLock: () => void;
 	setSalaSessionConstraints: (opts: {
 		pausada: boolean;
@@ -49,6 +55,7 @@ interface ChatStore {
 	}) => void;
 	setSalaPaused: (paused: boolean) => void;
 	markSessionTimeUp: () => void;
+	setAllAtividadesAnswered: () => void;
 	retryFailedMessage: () => void;
 	clearMessages: () => void;
 	reset: () => void;
@@ -66,6 +73,9 @@ const initialState = {
 	sessionLoadError: null as string | null,
 	isSalaPaused: false,
 	isSessionTimeUp: false,
+	isAllAtividadesAnswered: false,
+	isSessionFinished: false,
+	isAudioLocked: true,
 	sessionDeadlineMs: null as number | null,
 	effectiveDuracaoMinutos: DEFAULT_SESSION_MINUTES,
 };
@@ -74,8 +84,30 @@ function computeLocked(state: {
 	isSessionReady: boolean;
 	isSalaPaused: boolean;
 	isSessionTimeUp: boolean;
+	isAllAtividadesAnswered: boolean;
 }): boolean {
-	return !state.isSessionReady || state.isSalaPaused || state.isSessionTimeUp;
+	return (
+		!state.isSessionReady ||
+		state.isSalaPaused ||
+		state.isSessionTimeUp ||
+		state.isAllAtividadesAnswered
+	);
+}
+
+function computeAudioLocked(state: {
+	isSessionReady: boolean;
+	isSalaPaused: boolean;
+	isSessionTimeUp: boolean;
+	isAllAtividadesAnswered: boolean;
+}): boolean {
+	return !state.isSessionReady || state.isSalaPaused || state.isSessionTimeUp || state.isAllAtividadesAnswered;
+}
+
+function computeSessionFinished(state: {
+	isSessionTimeUp: boolean;
+	isAllAtividadesAnswered: boolean;
+}): boolean {
+	return state.isSessionTimeUp || state.isAllAtividadesAnswered;
 }
 
 export const useChatStore = create<ChatStore>((set, get) => ({
@@ -83,7 +115,11 @@ export const useChatStore = create<ChatStore>((set, get) => ({
 
 	syncInteractionLock: () => {
 		const s = get();
-		set({ isInteractionLocked: computeLocked(s) });
+		set({
+			isInteractionLocked: computeLocked(s),
+			isAudioLocked: computeAudioLocked(s),
+			isSessionFinished: computeSessionFinished(s),
+		});
 	},
 
 	setSalaSessionConstraints: ({
@@ -113,6 +149,11 @@ export const useChatStore = create<ChatStore>((set, get) => ({
 
 	markSessionTimeUp: () => {
 		set({ isSessionTimeUp: true });
+		get().syncInteractionLock();
+	},
+
+	setAllAtividadesAnswered: () => {
+		set({ isAllAtividadesAnswered: true });
 		get().syncInteractionLock();
 	},
 

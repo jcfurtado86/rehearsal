@@ -1,5 +1,6 @@
 import { Textarea } from "@/components/ui/textarea";
 import { useForm } from "@refinedev/react-hook-form";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 
 import { EditView } from "@/components/refine-ui/views/edit-view";
@@ -12,7 +13,6 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -20,6 +20,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { REST_API_URL, WEB_APP_URL } from "@/providers/constants";
+import axios from "axios";
+
+interface AvatarOption {
+  id: string;
+  nome: string;
+  nomeModelo: string;
+}
+
+interface BackgroundOption {
+  path: string;
+  nome: string;
+}
 
 const parseJsonObject = (raw: unknown): Record<string, unknown> => {
   if (raw == null || String(raw).trim() === "") return {};
@@ -34,6 +47,8 @@ const parseJsonObject = (raw: unknown): Record<string, unknown> => {
 export const SalaConfiguracaoEdit = () => {
   const navigate = useNavigate();
   const { id } = useParams();
+  const [avatares, setAvatares] = useState<AvatarOption[]>([]);
+  const [backgrounds, setBackgrounds] = useState<BackgroundOption[]>([]);
 
   const {
     refineCore: { onFinish },
@@ -41,6 +56,25 @@ export const SalaConfiguracaoEdit = () => {
   } = useForm({
     refineCoreProps: {},
   });
+
+  const avatarId = form.watch("avatarId");
+  const imagemFundo = form.watch("imagemFundo");
+
+  const selectedAvatar = avatares.find((a) => a.id === avatarId);
+
+  useEffect(() => {
+    axios
+      .get(`${REST_API_URL}/avatares`)
+      .then((r) => setAvatares(Array.isArray(r.data) ? r.data : []))
+      .catch(() => setAvatares([]));
+  }, []);
+
+  useEffect(() => {
+    axios
+      .get(`${REST_API_URL}/backgrounds`)
+      .then((r) => setBackgrounds(Array.isArray(r.data) ? r.data : []))
+      .catch(() => setBackgrounds([]));
+  }, []);
 
   function onSubmit(values: Record<string, unknown>) {
     onFinish({
@@ -62,6 +96,10 @@ export const SalaConfiguracaoEdit = () => {
     });
   }
 
+  const backgroundPreviewUrl = imagemFundo
+    ? `${WEB_APP_URL}${String(imagemFundo)}`
+    : null;
+
   return (
     <EditView>
       <Form {...form}>
@@ -72,14 +110,29 @@ export const SalaConfiguracaoEdit = () => {
             rules={{ required: "Avatar é obrigatório" }}
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Avatar ID</FormLabel>
-                <FormControl>
-                  <Input
-                    {...field}
-                    value={String(field.value ?? "")}
-                    placeholder="uuid do avatar"
-                  />
-                </FormControl>
+                <FormLabel>Avatar</FormLabel>
+                <Select
+                  onValueChange={field.onChange}
+                  value={String(field.value ?? "")}
+                >
+                  <FormControl>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Selecione um avatar" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    {avatares.map((a) => (
+                      <SelectItem key={a.id} value={a.id}>
+                        {a.nome}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {selectedAvatar && (
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Modelo: {selectedAvatar.nomeModelo}.glb
+                  </p>
+                )}
                 <FormMessage />
               </FormItem>
             )}
@@ -109,14 +162,36 @@ export const SalaConfiguracaoEdit = () => {
             name="imagemFundo"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Imagem de fundo (URL pública)</FormLabel>
-                <FormControl>
-                  <Input
-                    {...field}
-                    value={String(field.value ?? "")}
-                    placeholder="/bg2.png"
-                  />
-                </FormControl>
+                <FormLabel>Imagem de fundo</FormLabel>
+                <Select
+                  onValueChange={field.onChange}
+                  value={String(field.value ?? "")}
+                >
+                  <FormControl>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Selecione um background" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    {backgrounds.map((bg) => (
+                      <SelectItem key={bg.path} value={bg.path}>
+                        {bg.nome} ({bg.path})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {backgroundPreviewUrl && (
+                  <div className="mt-2">
+                    <img
+                      src={backgroundPreviewUrl}
+                      alt="Preview do fundo"
+                      className="max-h-40 rounded border object-cover"
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).style.display = "none";
+                      }}
+                    />
+                  </div>
+                )}
                 <FormMessage />
               </FormItem>
             )}

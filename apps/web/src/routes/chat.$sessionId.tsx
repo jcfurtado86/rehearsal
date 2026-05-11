@@ -33,7 +33,7 @@ function ChatRoute() {
 
 	const hydrateSession = useChatStore((s) => s.hydrateSession);
 	const isAudioPlayerReady = useAudioStore((s) => s.isAudioPlayerReady);
-	const isInteractionLocked = useChatStore((s) => s.isInteractionLocked);
+	const isAudioLocked = useChatStore((s) => s.isAudioLocked);
 
 	useEffect(() => {
 		const state = useChatStore.getState();
@@ -45,16 +45,9 @@ function ChatRoute() {
 	useEffect(() => {
 		const bootstrap = sessionData.bootstrap;
 		const sala = bootstrap?.sala;
-		const atividades = bootstrap?.atividades ?? [];
 		const configuracao = bootstrap?.configuracao;
 		const avatar = bootstrap?.avatar;
 		if (!sala) return;
-
-		const subtitle =
-			atividades.length > 0
-				? `${atividades.length} atividade(s) configurada(s)`
-				: "Sem atividades configuradas";
-		useAvatarStore.getState().setScenario(sala.nome, subtitle);
 
 		const nomeModelo = avatar?.nomeModelo?.trim() || "avatar2highquality-oc";
 		const modelBase = nomeModelo.replace(/\.glb$/i, "");
@@ -91,7 +84,7 @@ function ChatRoute() {
 		hasSessionFromLoader &&
 		isAudioPlayerReady &&
 		!isAtividadeView &&
-		!isInteractionLocked;
+		!isAudioLocked;
 
 	// ── Initialize WebRTC audio (writes to audio store, zero re-renders) ──
 	useRealtimeAudio(sessionData.sessionId, audioEnabled);

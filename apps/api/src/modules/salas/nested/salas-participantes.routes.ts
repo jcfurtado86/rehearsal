@@ -33,10 +33,6 @@ const salasParticipantesRoutes: FastifyPluginAsyncZod = async (fastify) => {
       const sala = await salasService.getSalaLifecycle(fastify, salaId)
       const participante = await salasService.ensureSalaParticipante(fastify, salaId, request.actor.userId)
       const deadlineMs = salasService.deadlineFromParticipante(participante, sala.duracaoMinutos)
-      if (deadlineMs != null && Date.now() >= deadlineMs && !participante.concluido_em) {
-        await salasRepo.forceConcluidoIfDeadlinePassed(fastify, String(participante.id))
-        participante.concluido_em = new Date().toISOString()
-      }
 
       const body = {
         ...toApiRow(participante, participanteFieldMap),

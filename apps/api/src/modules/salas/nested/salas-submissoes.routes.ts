@@ -33,9 +33,8 @@ const salasSubmissoesRoutes: FastifyPluginAsyncZod = async (fastify) => {
     async (request, reply) => {
       const salaId = request.params.id
       const { atividadeId, resposta } = request.body
-      const sala = await salasService.getSalaLifecycle(fastify, salaId)
+      await salasService.getSalaLifecycle(fastify, salaId)
       const participante = await salasService.ensureSalaParticipante(fastify, salaId, request.actor.userId)
-      await salasService.assertSalaOpenForParticipante(fastify, participante, sala.duracaoMinutos)
 
       const atividade = await subRepo.findAtividadeInSala(fastify, atividadeId, salaId)
       if (!atividade) httpError(404, 'atividade not found in sala')

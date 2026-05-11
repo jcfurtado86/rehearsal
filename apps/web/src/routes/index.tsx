@@ -1,13 +1,15 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import type React from "react";
 import { useEffect, useId, useRef, useState } from "react";
-import type { Sala } from "@/lib/backend-api";
 import { authClient } from "@/lib/auth-client";
-import { loadActiveSalas } from "@/server/sala.functions";
+import {
+	loadParticipatedSalas,
+	type SalaEntry,
+} from "@/server/sala.functions";
 
 export const Route = createFileRoute("/")({
 	loader: async () => {
-		return loadActiveSalas({ data: {} });
+		return loadParticipatedSalas({ data: {} });
 	},
 	component: HomeComponent,
 });
@@ -20,7 +22,7 @@ function HomeComponent() {
 	const sessionInputRef = useRef<HTMLInputElement | null>(null);
 
 	const [sessionId, setSessionId] = useState("");
-	const [salas, setSalas] = useState<Sala[]>(loaderData.activeSalas);
+	const [salasEntries, setSalasEntries] = useState<SalaEntry[]>(loaderData.salas);
 	const [isLoadingSalas, setIsLoadingSalas] = useState(false);
 	const [salasError, setSalasError] = useState<string | null>(loaderData.error);
 	const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -36,9 +38,9 @@ function HomeComponent() {
 		void (async () => {
 			try {
 				setIsLoadingSalas(true);
-				const result = await loadActiveSalas({ data: {} });
+				const result = await loadParticipatedSalas({ data: {} });
 				if (!active) return;
-				setSalas(result.activeSalas);
+				setSalasEntries(result.salas);
 				setSalasError(result.error);
 			} catch {
 				if (!active) return;
@@ -160,15 +162,16 @@ function HomeComponent() {
 						<div className="rounded-lg border border-destructive/20 bg-destructive/5 px-4 py-3">
 							<p className="text-sm text-destructive">{salasError}</p>
 						</div>
-					) : salas.length === 0 ? (
+					) : salasEntries.length === 0 ? (
 						<p className="text-sm text-muted-foreground text-center py-4">
-							Nenhuma sala ativa encontrada.
+							Nenhuma sala encontrada.
 						</p>
 					) : (
 						<div className="grid gap-2 sm:grid-cols-2">
-							{salas.map((sala) => {
+							{salasEntries.map(({ sala, concluidoEm }) => {
 								const code = sala.codigoConvite ?? sala.id;
 								const isSelected = selectedCode === code.toUpperCase();
+								const isFinished = Boolean(concluidoEm);
 								return (
 									<button
 										key={sala.id}
@@ -180,18 +183,24 @@ function HomeComponent() {
 										className={`group rounded-lg border px-4 py-3 text-left transition-all ${
 											isSelected
 												? "border-primary bg-primary/5 ring-1 ring-primary/20"
-												: "border-border bg-background hover:border-primary/30 hover:bg-accent/50"
+												: isFinished
+													? "border-amber-500/30 bg-amber-50/50 dark:bg-amber-950/10 hover:border-amber-500/40"
+													: "border-border bg-background hover:border-primary/30 hover:bg-accent/50"
 										}`}
 									>
 										<div className="flex items-center justify-between gap-2">
 											<span className="font-semibold text-sm truncate">
 												{sala.nome}
 											</span>
-											{isSelected && (
+											{isSelected ? (
 												<span className="shrink-0 inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
 													Selecionado
 												</span>
-											)}
+											) : isFinished ? (
+												<span className="shrink-0 inline-flex items-center rounded-full bg-amber-100 dark:bg-amber-900/30 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
+													Finalizada
+												</span>
+											) : null}
 										</div>
 										<div className="text-xs text-muted-foreground mt-0.5 truncate">
 											{code}

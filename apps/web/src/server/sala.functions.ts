@@ -1,6 +1,63 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getActor, requireActor } from "./auth-session.server";
-import { listSalas, patchSala } from "./internal-api.server";
+import { listSalas, listParticipantes, patchSala } from "./internal-api.server";
+import type { Sala } from "@talkora/shared";
+
+export interface SalaEntry {
+	sala: Sala;
+	concluidoEm: string | null;
+}
+
+export const loadParticipatedSalas = createServerFn({ method: "POST" })
+	.inputValidator((input: Record<string, never> | undefined) => input ?? {})
+	.handler(async () => {
+		try {
+			const actor = await getActor();
+			if (!actor) {
+				return { salas: [], error: null as string | null };
+			}
+
+			const participacoes = await listParticipantes(actor, {
+				usuarioId: actor.userId,
+			});
+
+			if (participacoes.length === 0) {
+				return { salas: [], error: null as string | null };
+			}
+
+			const salaIds = [...new Set(participacoes.map((p) => p.salaId))];
+
+			const salas = await listSalas(actor);
+			const userSalas = salas.filter((s) => salaIds.includes(s.id));
+
+			const concluidoMap = new Map<string, string | null>();
+			for (const p of participacoes) {
+				const prev = concluidoMap.get(p.salaId);
+				if (prev === null || prev === undefined) {
+					concluidoMap.set(p.salaId, p.concluidoEm ?? null);
+				}
+			}
+
+			const sorted = userSalas
+				.map((s) => ({
+					sala: s,
+					concluidoEm: concluidoMap.get(s.id) ?? null,
+				}))
+				.sort((a, b) => {
+					const aCreated = a.sala.criadoEm ? new Date(a.sala.criadoEm).getTime() : 0;
+					const bCreated = b.sala.criadoEm ? new Date(b.sala.criadoEm).getTime() : 0;
+					return bCreated - aCreated;
+				});
+
+			return { salas: sorted, error: null as string | null };
+		} catch (error) {
+			console.error("[loadParticipatedSalas] Erro:", error);
+			return {
+				salas: [],
+				error: "Não foi possível carregar as salas. Tente novamente mais tarde.",
+			};
+		}
+	});
 
 export const loadActiveSalas = createServerFn({ method: "POST" })
 	.inputValidator((input: Record<string, never> | undefined) => input ?? {})

@@ -27,8 +27,10 @@ export const ChatPanel = memo(function ChatPanel({
 	const sendTextMessage = useAudioStore((s) => s.sendTextMessage);
 	const addRealtimeMessage = useChatStore((s) => s.addRealtimeMessage);
 	const isInteractionLocked = useChatStore((s) => s.isInteractionLocked);
+	const isSessionFinished = useChatStore((s) => s.isSessionFinished);
 	const displayedMessages = isSessionReady ? messages : initialMessages;
 	const displaySessionId = sessionId ?? initialSessionId ?? null;
+	const displayAvatarName = bootstrap?.avatar?.nome?.trim() || null;
 	const displaySalaName = bootstrap?.sala?.nome ?? null;
 	const displayInviteCode = bootstrap?.sala?.codigoConvite ?? null;
 	const messageCount = displayedMessages.length;
@@ -67,11 +69,15 @@ export const ChatPanel = memo(function ChatPanel({
 					</div>
 					<div>
 						<h3 className="font-slab text-sm font-semibold text-foreground">
-							{displaySalaName ?? "Conversa"}
+							{displayAvatarName ?? displaySalaName ?? "Conversa"}
 						</h3>
 						<p className="font-sans text-[10px] text-muted-foreground">
-							{displaySalaName ? "Sala" : "Sessão"}{" "}
-							{displayInviteCode ? `#${displayInviteCode}` : displaySessionId ? `#${displaySessionId.slice(0, 8)}` : ""}
+							{displaySalaName ? displaySalaName : "Sessão"}{" "}
+							{displayInviteCode
+								? `#${displayInviteCode}`
+								: displaySessionId
+									? `#${displaySessionId.slice(0, 8)}`
+									: ""}
 						</p>
 					</div>
 				</div>
@@ -102,7 +108,9 @@ export const ChatPanel = memo(function ChatPanel({
 						<div className="flex items-center gap-2 rounded-full border border-border/30 bg-secondary/50 px-3 py-1.5">
 							<div className="h-1 w-1 rounded-full bg-primary" />
 							<span className="font-sans text-[10px] text-muted-foreground">
-								Sessão iniciada
+								{isSessionFinished
+									? "Sessão finalizada"
+									: "Sessão iniciada"}
 							</span>
 							<div className="h-1 w-1 rounded-full bg-primary" />
 						</div>
@@ -117,6 +125,7 @@ export const ChatPanel = memo(function ChatPanel({
 			<ChatInput
 				onSend={handleSend}
 				disabled={isTyping || isInteractionLocked}
+				isFinished={isSessionFinished}
 			/>
 		</div>
 	);

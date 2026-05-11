@@ -45,14 +45,13 @@ export function deadlineFromParticipante(participante: DbRow, duracaoMinutos: nu
 }
 
 export async function assertSalaOpenForParticipante(
-  fastify: FastifyInstance,
+  _fastify: FastifyInstance,
   participante: DbRow,
   duracaoMinutos: number | null
 ) {
   if (participante.concluido_em) httpError(403, 'sala interaction is finished')
   const deadlineMs = deadlineFromParticipante(participante, duracaoMinutos)
   if (deadlineMs != null && Date.now() >= deadlineMs) {
-    await repo.forceConcluidoIfDeadlinePassed(fastify, String(participante.id))
     httpError(403, 'sala interaction time has expired')
   }
 }

@@ -46,10 +46,12 @@ export function useRealtimeMicrophone({
 		}
 	}, []);
 
+	const hasUserInteracted = useAudioStore((s) => s.hasUserInteracted);
+
 	const vad = useMicVAD({
-		// Avoid transient init races during route transitions by letting
-		// MicVAD fully initialize its internal audio instances on mount.
-		startOnLoad: true,
+		// Defer actual mic stream acquisition until the first user gesture
+		// so getUserMedia is not rejected by the browser’s permission policy.
+		startOnLoad: false,
 		baseAssetPath: "/",
 		onnxWASMBasePath: "/",
 		positiveSpeechThreshold: 0.45,
@@ -168,6 +170,11 @@ export function useRealtimeMicrophone({
 			return;
 		}
 
+		if (!hasUserInteracted) {
+			console.log("[VAD] aguardando interação do usuário para iniciar...");
+			return;
+		}
+
 		if (vad.loading) {
 			console.log("[VAD] aguardando load para iniciar...");
 			return;
@@ -183,6 +190,7 @@ export function useRealtimeMicrophone({
 		if (vad.listening) {
 			vadReadyRef.current = true;
 			useAudioStore.getState().setMicReady(true);
+			useAudioStore.getState().setAudioInitError(null);
 			applyUserMicGate();
 			return;
 		}
@@ -193,15 +201,26 @@ export function useRealtimeMicrophone({
 				vadReadyRef.current = true;
 				console.log("[VAD] start() ok");
 				useAudioStore.getState().setMicReady(true);
+				useAudioStore.getState().setAudioInitError(null);
 				applyUserMicGate();
 			})
 			.catch((err) => {
 				console.warn("[Audio] VAD client-side indisponível:", err);
 				vadReadyRef.current = false;
 				useAudioStore.getState().setMicReady(false);
+				if (err instanceof DOMException && err.name === "NotAllowedError") {
+					useAudioStore.getState().setAudioInitError(
+						"Microfone bloqueado. Permita o acesso e toque na tela para tentar novamente.",
+					);
+				} else {
+					useAudioStore.getState().setAudioInitError(
+						err instanceof Error ? err.message : "Erro ao iniciar microfone",
+					);
+				}
 			});
 	}, [
 		enabled,
+		hasUserInteracted,
 		vad.loading,
 		vad.errored,
 		vad.listening,
