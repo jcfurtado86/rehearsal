@@ -6,7 +6,6 @@ export const salaConfiguracaoApiFieldMap: FieldMap = {
   avatarId: 'avatar_id',
   promptSistema: 'prompt_sistema',
   imagemFundo: 'imagem_fundo',
-  modo: 'modo',
   configExtra: 'config_extra',
   microfonePermitido: 'microfone_permitido',
   pontuacaoHabilitada: 'pontuacao_habilitada'
@@ -17,7 +16,6 @@ export const salaConfiguracaoWriteFieldMap: FieldMap = {
   avatarId: 'avatar_id',
   promptSistema: 'prompt_sistema',
   imagemFundo: 'imagem_fundo',
-  modo: 'modo',
   configExtra: 'config_extra',
   microfonePermitido: 'microfone_permitido',
   pontuacaoHabilitada: 'pontuacao_habilitada'

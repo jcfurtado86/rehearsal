@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import type React from "react";
 import { useEffect, useId, useState } from "react";
-import { authClient } from "@/lib/better-auth-client";
+import { authClient } from "@/lib/auth-client";
 
 const DEFAULT_LOGIN_EMAIL = "admin@talkora.local";
 const DEFAULT_LOGIN_PASSWORD = "Admin123456!";
@@ -45,35 +45,30 @@ function LoginPage() {
 			}
 
 			navigate({ to: "/" });
-		} catch (error) {
-			setAuthError(
-				error instanceof Error ? error.message : "Falha ao realizar login.",
-			);
+		} catch {
+			setAuthError("Não foi possível realizar o login. Tente novamente mais tarde.");
 		} finally {
 			setIsSigningIn(false);
 		}
 	};
 
 	return (
-		<div className="flex items-center justify-center min-h-screen bg-background">
-			<div className="w-full max-w-md p-8 space-y-6 bg-card rounded-2xl shadow-lg">
-				<div className="text-center space-y-2">
-					<img
-						src="/logo/talkora.png"
-						alt="Talkora"
-						className="h-16 w-auto mx-auto mb-4"
-					/>
-					<h1 className="text-2xl font-bold">Login</h1>
+		<div className="flex items-center justify-center min-h-screen bg-background px-4 py-8">
+			<div className="w-full max-w-sm p-6 space-y-5 bg-card rounded-2xl shadow-lg border border-border/40">
+				<div className="text-center space-y-1">
+					<h1 className="text-3xl font-bold tracking-tight text-foreground">
+						Talkora
+					</h1>
 					<p className="text-sm text-muted-foreground">
 						Entre para acessar as salas ativas
 					</p>
 				</div>
 
-				<form onSubmit={handleSignIn} className="space-y-4">
+				<form onSubmit={handleSignIn} className="space-y-3">
 					<div>
 						<label
 							htmlFor={emailInputId}
-							className="block text-sm font-medium mb-2"
+							className="block text-sm font-medium mb-1.5"
 						>
 							Email
 						</label>
@@ -83,14 +78,14 @@ function LoginPage() {
 							value={email}
 							onChange={(e) => setEmail(e.target.value)}
 							placeholder={DEFAULT_LOGIN_EMAIL}
-							className="w-full px-4 py-3 rounded-lg bg-background border border-border focus:outline-none focus:ring-2 focus:ring-ring"
+							className="w-full px-4 py-2.5 rounded-lg bg-background border border-border focus:outline-none focus:ring-2 focus:ring-ring text-sm"
 							required
 						/>
 					</div>
 					<div>
 						<label
 							htmlFor={passwordInputId}
-							className="block text-sm font-medium mb-2"
+							className="block text-sm font-medium mb-1.5"
 						>
 							Senha
 						</label>
@@ -100,19 +95,21 @@ function LoginPage() {
 							value={password}
 							onChange={(e) => setPassword(e.target.value)}
 							placeholder={DEFAULT_LOGIN_PASSWORD}
-							className="w-full px-4 py-3 rounded-lg bg-background border border-border focus:outline-none focus:ring-2 focus:ring-ring"
+							className="w-full px-4 py-2.5 rounded-lg bg-background border border-border focus:outline-none focus:ring-2 focus:ring-ring text-sm"
 							required
 						/>
 					</div>
 					<button
 						type="submit"
 						disabled={isSigningIn}
-						className="w-full py-3 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground font-medium transition-colors disabled:opacity-50"
+						className="w-full py-2.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground font-medium text-sm transition-colors disabled:opacity-50"
 					>
 						{isSigningIn ? "Entrando..." : "Entrar"}
 					</button>
 					{authError ? (
-						<div className="text-xs text-red-500">{authError}</div>
+						<div className="rounded-lg border border-destructive/20 bg-destructive/5 px-4 py-3">
+							<p className="text-sm text-destructive">{authError}</p>
+						</div>
 					) : null}
 				</form>
 			</div>

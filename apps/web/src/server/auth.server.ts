@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { admin } from "better-auth/plugins";
+import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { Pool } from "pg";
 
 /**
@@ -56,5 +57,5 @@ export const auth = betterAuth({
 			},
 		},
 	},
-	plugins: [admin()],
+	plugins: [admin(), tanstackStartCookies()],
 });

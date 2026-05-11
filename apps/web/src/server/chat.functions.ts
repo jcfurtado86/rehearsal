@@ -6,6 +6,7 @@ import { requireActor } from "./auth-session.server";
 import {
 	concluirSalaParticipante,
 	createSalaMensagem,
+	getSalaByCodigoConvite,
 	listSalaMensagens,
 	listSalaSubmissoes,
 	loadSalaBootstrap,
@@ -33,8 +34,17 @@ export const getOrCreateSession = createServerFn({ method: "POST" })
 	.handler(async ({ data }) => {
 		try {
 			const actor = await requireActor();
-			const { sessionId } = data;
-			const bootstrap = await loadSalaBootstrap(actor, sessionId);
+			let { sessionId } = data;
+
+			let bootstrap = await loadSalaBootstrap(actor, sessionId);
+			if (!bootstrap.sala) {
+				const salaPorCodigo = await getSalaByCodigoConvite(actor, sessionId);
+				if (salaPorCodigo?.id) {
+					sessionId = salaPorCodigo.id;
+					bootstrap = await loadSalaBootstrap(actor, sessionId);
+				}
+			}
+
 			if (!bootstrap.sala) {
 				throw new Error(`Sala ${sessionId} not found in backend API`);
 			}

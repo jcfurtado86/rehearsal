@@ -26,11 +26,12 @@ const resources: CrudResourceConfig[] = [
     fieldMap: {
       donoId: 'dono_id',
       nome: 'nome',
+      codigoConvite: 'codigo_convite',
       duracaoMinutos: 'duracao_minutos',
       pausada: 'pausada',
       ativo: 'ativo'
     },
-    sortableColumns: ['id', 'nome', 'duracao_minutos', 'pausada', 'ativo', 'criado_em', 'atualizado_em'],
+    sortableColumns: ['id', 'nome', 'codigo_convite', 'duracao_minutos', 'pausada', 'ativo', 'criado_em', 'atualizado_em'],
     defaultSortColumn: 'criado_em'
   },
   {
@@ -38,7 +39,7 @@ const resources: CrudResourceConfig[] = [
     table: 'salas_configuracoes',
     idColumn: 'sala_id',
     fieldMap: salaConfiguracaoApiFieldMap,
-    sortableColumns: ['sala_id', 'avatar_id', 'modo', 'criado_em', 'atualizado_em'],
+    sortableColumns: ['sala_id', 'avatar_id', 'criado_em', 'atualizado_em'],
     defaultSortColumn: 'criado_em'
   },
   {

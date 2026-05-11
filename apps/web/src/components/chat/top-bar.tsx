@@ -1,17 +1,21 @@
 import {
 	ArrowUpRight,
 	BookOpen,
+	ChevronDown,
+	LogOut,
 	Pause,
 	Play,
+	User,
 	Volume2,
 	VolumeX,
 	Zap,
 } from "lucide-react";
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { SessionTimer } from "@/components/chat/session-timer";
+import { authClient } from "@/lib/auth-client";
 import { patchSalaPausada } from "@/server/sala.functions";
 import { useAudioStore } from "@/stores/audio-store";
 import { useChatStore } from "@/stores/chat-store";
@@ -47,14 +51,11 @@ export const TopBar = memo(function TopBar() {
 					<h1 className="font-slab text-base font-bold tracking-tight text-foreground">
 						Talkora
 					</h1>
-					<span className="font-sans text-[11px] font-medium tracking-widest text-muted-foreground uppercase">
-						Workbench
-					</span>
 				</div>
 			</div>
 
 			<nav className="flex items-center gap-2">
-				<div className="mr-2 hidden items-center gap-3 rounded-full border border-border/40 bg-secondary/50 px-3 py-1.5 sm:flex">
+				<div className="mr-2 hidden items-center gap-3 rounded-full border border-border/40 bg-secondary/50 px-3 py-1.5 md:flex">
 					<div className="flex items-center gap-1.5">
 						<div
 							className={`h-1.5 w-1.5 rounded-full ${
@@ -137,8 +138,69 @@ export const TopBar = memo(function TopBar() {
 						</Link>
 					</Button>
 				) : null}
+				<UserMenu />
 			</nav>
 		</header>
+	);
+});
+
+const UserMenu = memo(function UserMenu() {
+	const [open, setOpen] = useState(false);
+	const menuRef = useRef<HTMLDivElement>(null);
+	const { data: authSession } = authClient.useSession();
+
+	const handleToggle = useCallback(() => setOpen((prev) => !prev), []);
+
+	useEffect(() => {
+		if (!open) return;
+		const handler = (e: MouseEvent) => {
+			if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+				setOpen(false);
+			}
+		};
+		document.addEventListener("mousedown", handler);
+		return () => document.removeEventListener("mousedown", handler);
+	}, [open]);
+
+	if (!authSession?.user) return null;
+
+	const displayName = authSession.user.name || authSession.user.email;
+
+	return (
+		<div ref={menuRef} className="relative">
+			<Button
+				variant="ghost"
+				size="sm"
+				onClick={handleToggle}
+				className="h-8 gap-1.5 font-sans text-xs text-muted-foreground hover:text-foreground"
+			>
+				<User className="h-3.5 w-3.5" />
+				<span className="hidden md:inline max-w-[120px] truncate">
+					{displayName}
+				</span>
+				<ChevronDown
+					className={`h-3 w-3 transition-transform ${open ? "rotate-180" : ""}`}
+				/>
+			</Button>
+			{open ? (
+				<div className="absolute right-0 top-full mt-1 w-56 rounded-lg border border-border bg-card shadow-lg z-50">
+					<div className="px-3 py-2 text-xs text-muted-foreground border-b border-border truncate">
+						{authSession.user.email}
+					</div>
+					<button
+						type="button"
+						onClick={() => {
+							authClient.signOut();
+							setOpen(false);
+						}}
+						className="flex w-full items-center gap-2 px-3 py-2 text-xs text-left hover:bg-secondary rounded-b-lg transition-colors"
+					>
+						<LogOut className="h-3.5 w-3.5" />
+						Sair
+					</button>
+				</div>
+			) : null}
+		</div>
 	);
 });
 

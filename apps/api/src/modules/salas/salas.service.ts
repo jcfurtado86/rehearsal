@@ -13,6 +13,22 @@ export async function getSalaLifecycle(
   return { id: row.id, donoId: row.dono_id, ativo: row.ativo, duracaoMinutos: row.duracao_minutos }
 }
 
+export async function getSalaByCodigoConvite(
+  fastify: FastifyInstance,
+  codigo: string
+): Promise<{ id: string; nome: string; donoId: string; ativo: boolean; duracaoMinutos: number | null; codigoConvite: string | null } | null> {
+  const row = await repo.selectSalaByCodigoConvite(fastify, codigo)
+  if (!row) return null
+  return {
+    id: row.id,
+    nome: row.nome,
+    donoId: row.dono_id,
+    ativo: row.ativo,
+    duracaoMinutos: row.duracao_minutos,
+    codigoConvite: row.codigo_convite
+  }
+}
+
 export async function ensureSalaParticipante(
   fastify: FastifyInstance,
   salaId: string,

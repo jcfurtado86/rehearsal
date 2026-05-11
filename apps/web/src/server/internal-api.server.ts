@@ -107,6 +107,10 @@ export async function getSala(actor: Actor, salaId: string) {
 	return internalRequest<Sala>(actor, `/salas/${salaId}`);
 }
 
+export async function getSalaByCodigoConvite(actor: Actor, codigo: string) {
+	return internalRequest<Sala>(actor, `/salas/resolve?codigo=${encodeURIComponent(codigo)}`);
+}
+
 export async function patchSala(
 	actor: Actor,
 	salaId: string,

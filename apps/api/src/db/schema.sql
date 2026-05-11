@@ -29,16 +29,6 @@ create index "verification_identifier_idx" on "verification" ("identifier");
 -- LOOKUP TABLES
 -- ------------------------------------------------------------
 
-CREATE TABLE modos_sala (
-  modo      TEXT PRIMARY KEY,
-  descricao TEXT
-);
-
-INSERT INTO modos_sala (modo, descricao) VALUES
-  ('api',            'Conexão via API externa'),
-  ('servidor_local', 'Modelo rodando em servidor local')
-ON CONFLICT (modo) DO NOTHING;
-
 CREATE TABLE tipos_atividade (
   tipo      TEXT PRIMARY KEY,
   descricao TEXT,
@@ -87,6 +77,7 @@ CREATE TABLE salas (
   id                UUID         PRIMARY KEY DEFAULT uuidv7(),
   dono_id           TEXT         NOT NULL REFERENCES "user"(id) ON DELETE RESTRICT,
   nome              VARCHAR(255) NOT NULL,
+  codigo_convite    VARCHAR(20)  UNIQUE,
   duracao_minutos   INTEGER,
   pausada           BOOLEAN      NOT NULL DEFAULT FALSE,
   ativo             BOOLEAN      NOT NULL DEFAULT TRUE,
@@ -107,7 +98,6 @@ CREATE TABLE salas_configuracoes (
   avatar_id            UUID        NOT NULL REFERENCES avatares(id) ON DELETE RESTRICT,
   prompt_sistema       TEXT        NOT NULL,
   imagem_fundo         TEXT,
-  modo                 TEXT        NOT NULL DEFAULT 'api' REFERENCES modos_sala(modo),
   config_extra         JSONB,
   microfone_permitido  BOOLEAN     NOT NULL DEFAULT TRUE,
   pontuacao_habilitada BOOLEAN     NOT NULL DEFAULT FALSE,

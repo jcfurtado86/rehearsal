@@ -16,10 +16,10 @@ export const loadActiveSalas = createServerFn({ method: "POST" })
 				error: null as string | null,
 			};
 		} catch (error) {
+			console.error("[loadActiveSalas] Erro ao carregar salas:", error);
 			return {
 				activeSalas: [],
-				error:
-					error instanceof Error ? error.message : "Falha ao carregar salas",
+				error: "Não foi possível carregar as salas. Tente novamente mais tarde.",
 			};
 		}
 	});

@@ -4,15 +4,42 @@ import type { DbRow } from '../../shared/db/mapper'
 export async function selectSalaLifecycleRow(
   fastify: FastifyInstance,
   salaId: string
-): Promise<{ id: string; dono_id: string; ativo: boolean; duracao_minutos: number | null } | null> {
+): Promise<{ id: string; dono_id: string; ativo: boolean; duracao_minutos: number | null; codigo_convite: string | null } | null> {
   const salaResult = await fastify.pg.query<{
     id: string
     dono_id: string
     ativo: boolean
     duracao_minutos: number | null
-  }>('SELECT id::text, dono_id, ativo, duracao_minutos FROM salas WHERE id::text = $1', [salaId])
+    codigo_convite: string | null
+  }>(
+    `SELECT id::text, dono_id, ativo, duracao_minutos, codigo_convite
+     FROM salas
+     WHERE id::text = $1 OR codigo_convite = $1`,
+    [salaId]
+  )
   if (salaResult.rows.length === 0) return null
   return salaResult.rows[0]
+}
+
+export async function selectSalaByCodigoConvite(
+  fastify: FastifyInstance,
+  codigo: string
+): Promise<{ id: string; nome: string; dono_id: string; ativo: boolean; duracao_minutos: number | null; codigo_convite: string | null } | null> {
+  const result = await fastify.pg.query<{
+    id: string
+    nome: string
+    dono_id: string
+    ativo: boolean
+    duracao_minutos: number | null
+    codigo_convite: string | null
+  }>(
+    `SELECT id::text, nome, dono_id, ativo, duracao_minutos, codigo_convite
+     FROM salas
+     WHERE codigo_convite = $1`,
+    [codigo]
+  )
+  if (result.rows.length === 0) return null
+  return result.rows[0]
 }
 
 export async function upsertParticipante(

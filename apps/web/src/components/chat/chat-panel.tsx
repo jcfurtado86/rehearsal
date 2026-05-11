@@ -30,6 +30,7 @@ export const ChatPanel = memo(function ChatPanel({
 	const displayedMessages = isSessionReady ? messages : initialMessages;
 	const displaySessionId = sessionId ?? initialSessionId ?? null;
 	const displaySalaName = bootstrap?.sala?.nome ?? null;
+	const displayInviteCode = bootstrap?.sala?.codigoConvite ?? null;
 	const messageCount = displayedMessages.length;
 
 	const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -70,7 +71,7 @@ export const ChatPanel = memo(function ChatPanel({
 						</h3>
 						<p className="font-sans text-[10px] text-muted-foreground">
 							{displaySalaName ? "Sala" : "Sessão"}{" "}
-							{displaySessionId ? `#${displaySessionId.slice(0, 8)}` : ""}
+							{displayInviteCode ? `#${displayInviteCode}` : displaySessionId ? `#${displaySessionId.slice(0, 8)}` : ""}
 						</p>
 					</div>
 				</div>

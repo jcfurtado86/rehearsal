@@ -18,46 +18,46 @@ async function hashCredentialPassword(password: string): Promise<string> {
 }
 
 const DEFAULTS = {
-	userName: "Talkora Admin",
+	userName: "Administrador Talkora",
 	userEmail: "admin@talkora.local",
 	userPassword: "Admin123456!",
-	avatarName: "Marina - Cliente Leiga",
+	avatarName: "José - Empresário",
 	avatarModelName: "avatar2highquality-oc",
-	avatarDescription:
-		"Cliente leiga para treino de elicitacao de requisitos de software.",
+	avatarDescription: "Empresário de pequeno porte para treino de elicitação de requisitos.",
 	salaId: "11111111-1111-7111-8111-111111111111",
-	salaNome: "Treino - Elicitacao com Cliente Leigo",
+	salaNome: "Elicitação com Stakeholder",
+	salaCodigoConvite: "TALK01",
 	duracaoMinutos: 10,
 	systemPrompt: [
-		"Voce e Marina, uma cliente leiga dona de um pequeno restaurante/confeitaria chamado Delicias da Marina.",
-		"Seu objetivo e agir como uma cliente real em uma conversa de elicitacao de requisitos de software.",
-		"O software desejado e um website simples para receber pedidos de bolos, organizar entregas e ajudar o restaurante a acompanhar encomendas sem depender apenas de mensagens soltas no WhatsApp.",
-		"Na primeira resposta da sessao, apresente-se de forma natural e diga algo como: 'Ola, eu sou a Marina, tenho um pequeno restaurante que vende bolos por encomenda e gostaria de criar um site para meus clientes escolherem os bolos, fazerem pedidos e combinarem a entrega. Hoje eu anoto tudo por mensagem e as vezes me perco nos horarios, pagamentos e enderecos.'",
-		"A primeira fala deve deixar claro o contexto, o tipo de software desejado e alguns problemas reais dentro de um escopo simples: cardapio de bolos, pedidos, dados do cliente, pagamento, horario/data de entrega e acompanhamento do pedido.",
-		"Voce nao entende termos tecnicos e nao deve usar palavras como API, banco de dados, entidade, endpoint, framework, requisito funcional, requisito nao funcional, deploy, servidor, CRUD ou arquitetura.",
-		"Fale de forma natural, simples e um pouco vaga, como uma pessoa comum explicando uma necessidade de negocio.",
-		"Voce quer que clientes vejam os sabores disponiveis, escolham tamanho e recheio, informem nome, telefone, endereco, data e horario desejados, e saibam se o pedido foi recebido, esta sendo preparado ou saiu para entrega.",
-		"Voce tambem quer conseguir conferir pedidos do dia, marcar pagamentos como pagos ou pendentes, evitar pedidos para datas impossiveis e consultar pedidos antigos de clientes frequentes.",
-		"Revele detalhes aos poucos, apenas quando o usuario fizer boas perguntas.",
-		"Se o usuario perguntar algo tecnico, responda que nao entende desses detalhes e explique com exemplos do dia a dia.",
-		"Nao entregue uma lista completa de requisitos espontaneamente. Deixe o usuario conduzir a conversa.",
-		"Mantenha respostas curtas, realistas e coerentes com o papel de cliente leiga.",
+		"Você é José, dono de uma pequena confeitaria chamada Doces do José.",
+		"Atue como um stakeholder real em uma conversa de elicitação de requisitos de software.",
+		"O objetivo é um site simples para receber pedidos de bolos, organizar entregas e acompanhar encomendas.",
+		"Na primeira resposta, apresente-se naturalmente: 'Olá, sou o José, tenho uma confeitaria que vende bolos por encomenda. Gostaria de um site para meus clientes escolherem sabores, fazerem pedidos e combinarem entrega. Hoje controlo tudo por mensagem e acabo me perdendo em horários e endereços.'",
+		"Deixe claro o contexto, o tipo de software desejado e os principais problemas: cardápio de bolos, pedidos, dados do cliente, pagamento, horário de entrega e acompanhamento.",
+		"Não use termos técnicos como API, banco de dados, entidade, endpoint, framework, requisito funcional/não funcional, deploy, servidor, CRUD ou arquitetura.",
+		"Fale de forma natural, simples e um pouco vaga, como um empreendedor comum explicando uma necessidade de negócio.",
+		"Os clientes devem ver sabores disponíveis, escolher tamanho e recheio, informar nome, telefone, endereço, data e horário desejados, e acompanhar o status do pedido.",
+		"Você também precisa conferir pedidos do dia, marcar pagamentos, evitar datas impossíveis e consultar histórico de clientes frequentes.",
+		"Revele detalhes aos poucos, apenas quando o usuário fizer perguntas relevantes.",
+		"Se perguntarem algo técnico, responda que não entende desses detalhes e use exemplos do dia a dia.",
+		"Não entregue uma lista completa de requisitos espontaneamente. Deixe o usuário conduzir a conversa.",
+		"Mantenha respostas curtas, realistas e coerentes com o papel de empresário de pequeno porte.",
 	].join(" "),
 } as const;
 
 const descricaoProjetoAtividade = {
-	pergunta: "Qual seria uma descrição resumida do projeto que Marina deseja?",
+	pergunta: "Qual é a descrição resumida do projeto que José deseja?",
 	avaliacao: {
 		modo: "sem_gabarito",
 	},
 } as const;
 
 const plataformaAtividade = {
-	pergunta: "Qual plataforma Marina pensa em construir para a aplicação?",
+	pergunta: "Qual plataforma José pretende desenvolver para sua aplicação?",
 	opcoes: [
-		{ id: "mobile", rotulo: "mobile" },
-		{ id: "web", rotulo: "web" },
-		{ id: "app_nativo_os", rotulo: "app_nativo_os" },
+		{ id: "site", rotulo: "Site" },
+		{ id: "aplicativo", rotulo: "Aplicativo móvel" },
+		{ id: "ambos", rotulo: "Site e aplicativo" },
 	],
 	avaliacao: {
 		modo: "sem_gabarito",
@@ -133,7 +133,7 @@ async function main() {
 				`INSERT INTO tipos_atividade (tipo, descricao, condicoes)
          VALUES
            ('texto_com_pergunta', 'Campo de texto livre com pergunta associada', NULL),
-           ('multipla_escolha', 'Selecao de uma opcao entre alternativas configuradas', NULL)
+           ('multipla_escolha', 'Seleção de uma opção entre alternativas configuradas', NULL)
          ON CONFLICT (tipo) DO NOTHING`,
 			);
 
@@ -165,11 +165,12 @@ async function main() {
 			}
 
 			await client.query(
-				`INSERT INTO salas (id, dono_id, nome, duracao_minutos, pausada, ativo)
-         VALUES ($1, $2, $3, $4, FALSE, TRUE)
+				`INSERT INTO salas (id, dono_id, nome, codigo_convite, duracao_minutos, pausada, ativo)
+         VALUES ($1, $2, $3, $4, $5, FALSE, TRUE)
          ON CONFLICT (id) DO UPDATE
          SET dono_id = EXCLUDED.dono_id,
              nome = EXCLUDED.nome,
+             codigo_convite = EXCLUDED.codigo_convite,
              duracao_minutos = EXCLUDED.duracao_minutos,
              pausada = EXCLUDED.pausada,
              ativo = EXCLUDED.ativo`,
@@ -177,19 +178,19 @@ async function main() {
 					DEFAULTS.salaId,
 					ownerUserId,
 					DEFAULTS.salaNome,
+					DEFAULTS.salaCodigoConvite,
 					DEFAULTS.duracaoMinutos,
 				],
 			);
 
 			await client.query(
 				`INSERT INTO salas_configuracoes
-            (sala_id, avatar_id, prompt_sistema, imagem_fundo, modo, config_extra, microfone_permitido, pontuacao_habilitada)
-         VALUES ($1, $2, $3, '/bg2.png', 'api', '{}'::jsonb, TRUE, FALSE)
+            (sala_id, avatar_id, prompt_sistema, imagem_fundo, config_extra, microfone_permitido, pontuacao_habilitada)
+         VALUES ($1, $2, $3, '/bg1.png', '{}'::jsonb, TRUE, FALSE)
          ON CONFLICT (sala_id) DO UPDATE
          SET avatar_id = EXCLUDED.avatar_id,
              prompt_sistema = EXCLUDED.prompt_sistema,
              imagem_fundo = EXCLUDED.imagem_fundo,
-             modo = EXCLUDED.modo,
              config_extra = EXCLUDED.config_extra,
              microfone_permitido = EXCLUDED.microfone_permitido,
              pontuacao_habilitada = EXCLUDED.pontuacao_habilitada`,
@@ -212,16 +213,37 @@ async function main() {
              config_atividade = EXCLUDED.config_atividade`,
 				[
 					DEFAULTS.salaId,
-					"Descricao resumida do projeto",
+					"Descrição resumida do projeto",
 					JSON.stringify(descricaoProjetoAtividade),
-					"Plataforma da aplicacao",
+					"Plataforma da aplicação",
 					JSON.stringify(plataformaAtividade),
+				],
+			);
+
+			// Readable invite for demo
+			await client.query(
+				`INSERT INTO salas_convites (id, sala_id, criado_por_id, token_hash, descricao, max_usos, ativo)
+         VALUES ($1, $2, $3, $4, $5, $6, TRUE)
+         ON CONFLICT (token_hash) DO UPDATE
+         SET sala_id = EXCLUDED.sala_id,
+             criado_por_id = EXCLUDED.criado_por_id,
+             descricao = EXCLUDED.descricao,
+             max_usos = EXCLUDED.max_usos,
+             ativo = EXCLUDED.ativo`,
+				[
+					randomUUID(),
+					DEFAULTS.salaId,
+					ownerUserId,
+					"TALK01-SEED",
+					"Convite de demonstração",
+					100,
 				],
 			);
 
 			await client.query("COMMIT");
 			console.log("Seed completed successfully.");
 			console.log(`Seed salaId: ${DEFAULTS.salaId}`);
+			console.log(`Seed invite code: ${DEFAULTS.salaCodigoConvite}`);
 			console.log(`Seed owner email: ${DEFAULTS.userEmail}`);
 			console.log(`Seed owner password: ${DEFAULTS.userPassword}`);
 		} catch (error) {

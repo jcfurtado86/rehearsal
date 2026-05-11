@@ -6,6 +6,7 @@ export declare const SalaSchema: z.ZodObject<{
     duracaoMinutos: z.ZodNullable<z.ZodNumber>;
     pausada: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
     ativo: z.ZodBoolean;
+    codigoConvite: z.ZodNullable<z.ZodString>;
     criadoEm: z.ZodString;
     atualizadoEm: z.ZodString;
 }, z.core.$strip>;
@@ -14,10 +15,6 @@ export declare const SalaConfiguracaoSchema: z.ZodObject<{
     avatarId: z.ZodString;
     promptSistema: z.ZodString;
     imagemFundo: z.ZodNullable<z.ZodString>;
-    modo: z.ZodEnum<{
-        api: "api";
-        servidor_local: "servidor_local";
-    }>;
     configExtra: z.ZodNullable<z.ZodType<import("./common").JsonValue, unknown, z.core.$ZodTypeInternals<import("./common").JsonValue, unknown>>>;
     microfonePermitido: z.ZodBoolean;
     pontuacaoHabilitada: z.ZodBoolean;

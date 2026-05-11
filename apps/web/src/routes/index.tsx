@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import type React from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Sala } from "@/lib/backend-api";
-import { authClient } from "@/lib/better-auth-client";
+import { authClient } from "@/lib/auth-client";
 import { loadActiveSalas } from "@/server/sala.functions";
 
 export const Route = createFileRoute("/")({
@@ -17,12 +17,13 @@ function HomeComponent() {
 	const navigate = useNavigate();
 	const sessionInputId = useId();
 	const { data: authSession, isPending } = authClient.useSession();
-	const sessionInputRef = useRef<HTMLTextAreaElement | null>(null);
+	const sessionInputRef = useRef<HTMLInputElement | null>(null);
 
 	const [sessionId, setSessionId] = useState("");
 	const [salas, setSalas] = useState<Sala[]>(loaderData.activeSalas);
 	const [isLoadingSalas, setIsLoadingSalas] = useState(false);
 	const [salasError, setSalasError] = useState<string | null>(loaderData.error);
+	const [isLoggingOut, setIsLoggingOut] = useState(false);
 
 	useEffect(() => {
 		if (!isPending && !authSession?.user) {
@@ -39,11 +40,9 @@ function HomeComponent() {
 				if (!active) return;
 				setSalas(result.activeSalas);
 				setSalasError(result.error);
-			} catch (error) {
+			} catch {
 				if (!active) return;
-				setSalasError(
-					error instanceof Error ? error.message : "Falha ao carregar salas",
-				);
+				setSalasError("Não foi possível carregar as salas. Tente novamente mais tarde.");
 			} finally {
 				if (active) setIsLoadingSalas(false);
 			}
@@ -54,102 +53,152 @@ function HomeComponent() {
 		};
 	}, []);
 
+	const handleLogout = async () => {
+		setIsLoggingOut(true);
+		try {
+			await authClient.signOut();
+			navigate({ to: "/login" });
+		} catch {
+			setIsLoggingOut(false);
+		}
+	};
+
 	const handleStart = (e: React.FormEvent) => {
 		e.preventDefault();
 		if (!authSession?.user) {
 			navigate({ to: "/login" });
 			return;
 		}
-		if (sessionId.trim()) {
+		const code = sessionId.trim();
+		if (code) {
 			navigate({
 				to: "/chat/$sessionId",
-				params: { sessionId: sessionId.trim() },
+				params: { sessionId: code },
 			});
 		}
 	};
 
+	const selectedCode = sessionId.trim().toUpperCase();
+
 	return (
-		<div className="flex items-center justify-center min-h-screen bg-background">
-			<div className="w-full max-w-3xl p-8 space-y-6 bg-card rounded-2xl shadow-lg">
-				<div className="flex items-center justify-between gap-3">
-					<div className="text-center space-y-2 flex-1">
-						<img
-							src="/logo/talkora.png"
-							alt="Talkora"
-							className="h-16 w-auto mx-auto mb-4"
-						/>
+		<div className="flex items-center justify-center min-h-screen bg-background px-4 py-8">
+			<div className="w-full max-w-2xl p-6 space-y-5 bg-card rounded-2xl shadow-lg border border-border/40">
+				{/* Header */}
+				<div className="flex items-start justify-between gap-4">
+					<div className="flex-1">
+						<h1 className="text-3xl font-bold tracking-tight text-foreground">
+							Talkora
+						</h1>
+						<p className="text-sm text-muted-foreground mt-1">
+							Treinamento de elicitação de requisitos
+						</p>
 					</div>
-					<div className="text-right text-xs text-muted-foreground">
-						<div>{authSession?.user?.email}</div>
+					<div className="text-right min-w-[8rem]">
+						<div className="text-xs text-muted-foreground truncate max-w-[12rem]">
+							{authSession?.user?.email}
+						</div>
 						<button
 							type="button"
-							className="underline"
-							onClick={() => authClient.signOut()}
+							disabled={isLoggingOut}
+							onClick={handleLogout}
+							className="mt-1 text-xs font-medium text-destructive hover:text-destructive/80 disabled:opacity-50 transition-colors"
 						>
-							Sair
+							{isLoggingOut ? "Saindo..." : "Sair"}
 						</button>
 					</div>
 				</div>
 
-				<form onSubmit={handleStart} className="space-y-4">
-					<div className="text-sm font-medium">Entrar na sala</div>
+				{/* Form */}
+				<form onSubmit={handleStart} className="space-y-3">
 					<div>
 						<label
 							htmlFor={sessionInputId}
-							className="block text-sm font-medium mb-2"
+							className="block text-sm font-medium mb-1.5"
 						>
-							ID da Sessão (salaId)
+							Código da Sala
 						</label>
-						<textarea
+						<input
 							id={sessionInputId}
 							ref={sessionInputRef}
 							value={sessionId}
-							onChange={(e) => setSessionId(e.target.value)}
-							placeholder="Digite ou cole o ID da sala"
-							rows={3}
-							className="w-full px-4 py-3 rounded-lg bg-background border border-border focus:outline-none focus:ring-2 focus:ring-ring resize-y"
+							onChange={(e) => setSessionId(e.target.value.toUpperCase())}
+							placeholder="Ex: TALK01"
+							className="w-full px-4 py-2.5 rounded-lg bg-background border border-border focus:outline-none focus:ring-2 focus:ring-ring text-sm tracking-wide placeholder:tracking-normal"
+							autoComplete="off"
 							required
 						/>
 					</div>
 
 					<button
 						type="submit"
-						className="w-full py-3 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground font-medium transition-colors"
+						disabled={!selectedCode}
+						className="w-full py-2.5 rounded-lg bg-primary hover:bg-primary/90 disabled:bg-primary/60 text-primary-foreground font-medium text-sm transition-colors"
 					>
 						Iniciar Sessão
 					</button>
 				</form>
 
-				<div className="space-y-3">
-					<div className="text-sm font-medium">Salas ativas</div>
+				{/* Divider */}
+				<div className="relative">
+					<div className="absolute inset-0 flex items-center">
+						<span className="w-full border-t border-border" />
+					</div>
+					<div className="relative flex justify-center text-xs uppercase">
+						<span className="bg-card px-2 text-muted-foreground">
+							Suas Salas
+						</span>
+					</div>
+				</div>
+
+				{/* Salas list */}
+				<div>
 					{isLoadingSalas ? (
-						<p className="text-sm text-muted-foreground">Carregando salas...</p>
+						<p className="text-sm text-muted-foreground text-center py-4">
+							Carregando salas...
+						</p>
 					) : salasError ? (
-						<p className="text-sm text-red-500">{salasError}</p>
+						<div className="rounded-lg border border-destructive/20 bg-destructive/5 px-4 py-3">
+							<p className="text-sm text-destructive">{salasError}</p>
+						</div>
 					) : salas.length === 0 ? (
-						<p className="text-sm text-muted-foreground">
+						<p className="text-sm text-muted-foreground text-center py-4">
 							Nenhuma sala ativa encontrada.
 						</p>
 					) : (
 						<div className="grid gap-2 sm:grid-cols-2">
-							{salas.map((sala) => (
-								<button
-									key={sala.id}
-									type="button"
-									onClick={() => {
-										setSessionId(sala.id);
-										sessionInputRef.current?.focus();
-									}}
-									className={`rounded-lg border bg-background px-3 py-2 text-left hover:border-primary/40 ${
-										sessionId.trim() === sala.id
-											? "border-primary ring-1 ring-primary/30"
-											: "border-border"
-									}`}
-								>
-									<div className="font-medium text-sm">{sala.nome}</div>
-									<div className="text-xs text-muted-foreground">{sala.id}</div>
-								</button>
-							))}
+							{salas.map((sala) => {
+								const code = sala.codigoConvite ?? sala.id;
+								const isSelected = selectedCode === code.toUpperCase();
+								return (
+									<button
+										key={sala.id}
+										type="button"
+										onClick={() => {
+											setSessionId(code);
+											sessionInputRef.current?.focus();
+										}}
+										className={`group rounded-lg border px-4 py-3 text-left transition-all ${
+											isSelected
+												? "border-primary bg-primary/5 ring-1 ring-primary/20"
+												: "border-border bg-background hover:border-primary/30 hover:bg-accent/50"
+										}`}
+									>
+										<div className="flex items-center justify-between gap-2">
+											<span className="font-semibold text-sm truncate">
+												{sala.nome}
+											</span>
+											{isSelected && (
+												<span className="shrink-0 inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+													Selecionado
+												</span>
+											)}
+										</div>
+										<div className="text-xs text-muted-foreground mt-0.5 truncate">
+											{code}
+										</div>
+									</button>
+								);
+							})}
 						</div>
 					)}
 				</div>

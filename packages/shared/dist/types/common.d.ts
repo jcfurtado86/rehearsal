@@ -14,10 +14,6 @@ export declare const ChatPapelSchema: z.ZodEnum<{
     assistente: "assistente";
     sistema: "sistema";
 }>;
-export declare const ModoSalaSchema: z.ZodEnum<{
-    api: "api";
-    servidor_local: "servidor_local";
-}>;
 export declare const TipoAtividadeSchema: z.ZodLiteral<"texto_com_pergunta">;
 export declare const UserRoleSchema: z.ZodEnum<{
     user: "user";
@@ -26,7 +22,6 @@ export declare const UserRoleSchema: z.ZodEnum<{
 export type JsonObject = z.infer<typeof JsonObjectSchema>;
 export type ChatRole = z.infer<typeof ChatRoleSchema>;
 export type ChatPapel = z.infer<typeof ChatPapelSchema>;
-export type ModoSala = z.infer<typeof ModoSalaSchema>;
 export type TipoAtividade = z.infer<typeof TipoAtividadeSchema>;
 export type UserRole = z.infer<typeof UserRoleSchema>;
 //# sourceMappingURL=common.d.ts.map
