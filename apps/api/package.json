@@ -13,6 +13,8 @@
     "watch": "tsc -w",
     "check-types": "tsc --noEmit",
     "dev": "tsx --env-file=.env ./src/server.ts",
+    "db:start": "docker compose up -d db",
+    "db:stop": "docker compose down",
     "db:migrate": "tsx --env-file=.env ./src/db/migrate.ts",
     "db:seed": "tsx --env-file=.env ./scripts/seed.ts"
   },

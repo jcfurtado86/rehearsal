@@ -21,7 +21,7 @@ export const CHAT_MODEL = "gpt-4o-mini";
 /**
  * Defaults based on the official Realtime/Voice Agents guidance.
  */
-export const REALTIME_MODEL = "gpt-realtime";
+export const REALTIME_MODEL = "gpt-realtime-mini";
 export const REALTIME_TRANSCRIPTION_MODEL = "gpt-4o-mini-transcribe";
 
 /**
