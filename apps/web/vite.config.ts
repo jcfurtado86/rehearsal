@@ -19,7 +19,6 @@ export default defineConfig(({ mode }) => {
 			tsConfigPaths(),
 			devtools(),
 			tanstackStart(),
-			nitro(),
 			viteReact(),
 			tailwindcss(),
 			viteStaticCopy({
