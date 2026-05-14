@@ -34,6 +34,10 @@ export function Sidebar() {
   const { open } = useShadcnSidebar();
   const { menuItems, selectedKey } = useMenu();
 
+  const filteredItems = menuItems.filter(
+    (item) => item.name !== "sala_configuracao"
+  );
+
   return (
     <ShadcnSidebar collapsible="icon" className={cn("border-none")}>
       <ShadcnSidebarRail />
@@ -55,7 +59,7 @@ export function Sidebar() {
           }
         )}
       >
-        {menuItems.map((item: TreeMenuItem) => (
+        {filteredItems.map((item: TreeMenuItem) => (
           <SidebarItem
             key={item.key || item.name}
             item={item}
@@ -236,7 +240,7 @@ function SidebarHeader() {
             "justify-start": open,
           }
         )}
-        aria-label="Go to Talkora home"
+        aria-label="Ir para o início do Talkora"
       >
         <span className="text-primary">{title.icon}</span>
         <span

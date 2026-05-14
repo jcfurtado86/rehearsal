@@ -21,17 +21,17 @@ type ThemeOption = {
 const themeOptions: ThemeOption[] = [
   {
     value: "light",
-    label: "Light",
+    label: "Claro",
     icon: <Sun className="h-4 w-4" />,
   },
   {
     value: "dark",
-    label: "Dark",
+    label: "Escuro",
     icon: <Moon className="h-4 w-4" />,
   },
   {
     value: "system",
-    label: "System",
+    label: "Sistema",
     icon: <Monitor className="h-4 w-4" />,
   },
 ];

@@ -1,4 +1,6 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
+import { readdirSync, existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { z } from 'zod'
 import { httpError } from '../../shared/http/http-error'
 import type { DbRow, FieldMap } from '../../shared/db/mapper'
@@ -19,14 +21,20 @@ type CrudResourceConfig = {
 
 const crudBodySchema = z.record(z.string(), z.unknown()).default({})
 
-const BACKGROUNDS = [
-  { path: '/assets/backgrounds/bg1.png', nome: 'Background 1 (Sala)' },
-  { path: '/assets/backgrounds/bg2.png', nome: 'Background 2 (Padrão)' },
-  { path: '/assets/backgrounds/background-1.jpg', nome: 'Background 3' },
-  { path: '/assets/backgrounds/background-2.jpg', nome: 'Background 4' },
-  { path: '/assets/backgrounds/background-3.jpg', nome: 'Background 5' },
-  { path: '/assets/backgrounds/background-4.jpg', nome: 'Background 6' },
-]
+const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif'])
+const MODEL_EXTENSIONS = new Set(['.glb', '.gltf'])
+
+function scanPublicDir(subpath: string, extensions: Set<string>): { path: string; nome: string }[] {
+  const dir = join(__dirname, '..', '..', '..', 'public', subpath)
+  if (!existsSync(dir)) return []
+  return readdirSync(dir)
+    .filter((f) => extensions.has(f.toLowerCase().slice(f.lastIndexOf('.'))))
+    .sort()
+    .map((f) => ({
+      path: `/assets/${subpath}/${f}`,
+      nome: f.replace(/\.[^.]+$/, ''),
+    }))
+}
 
 const resources: CrudResourceConfig[] = [
   {
@@ -66,13 +74,23 @@ const resources: CrudResourceConfig[] = [
     resource: 'atividades',
     table: 'atividades',
     fieldMap: {
-      salaId: 'sala_id',
       titulo: 'titulo',
       tipo: 'tipo',
-      ordem: 'ordem',
       configAtividade: 'config_atividade'
     },
-    sortableColumns: ['id', 'sala_id', 'titulo', 'tipo', 'ordem', 'criado_em', 'atualizado_em'],
+    sortableColumns: ['id', 'titulo', 'tipo', 'criado_em', 'atualizado_em'],
+    defaultSortColumn: 'criado_em'
+  },
+  {
+    resource: 'salas_atividades',
+    table: 'salas_atividades',
+    fieldMap: {
+      salaId: 'sala_id',
+      atividadeId: 'atividade_id',
+      ordem: 'ordem',
+      ativo: 'ativo'
+    },
+    sortableColumns: ['id', 'sala_id', 'atividade_id', 'ordem', 'ativo', 'criado_em', 'atualizado_em'],
     defaultSortColumn: 'ordem'
   },
   {
@@ -109,14 +127,18 @@ const resources: CrudResourceConfig[] = [
     resource: 'submissoes',
     table: 'atividades_submissoes',
     fieldMap: submissaoFieldMap,
-    sortableColumns: ['id', 'atividade_id', 'participante_id', 'submetido_em', 'pontuacao'],
+    sortableColumns: ['id', 'sala_atividade_id', 'participante_id', 'submetido_em', 'pontuacao'],
     defaultSortColumn: 'submetido_em'
   }
 ]
 
 const adminCrudRoutes: FastifyPluginAsyncZod = async (fastify) => {
   fastify.get('/backgrounds', async () => {
-    return BACKGROUNDS
+    return scanPublicDir('backgrounds', IMAGE_EXTENSIONS)
+  })
+
+  fastify.get('/models', async () => {
+    return scanPublicDir('models', MODEL_EXTENSIONS)
   })
 
   for (const config of resources) {

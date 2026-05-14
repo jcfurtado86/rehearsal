@@ -1,4 +1,4 @@
-import { normalizeApiBase } from "@talkora/shared";
+import { normalizeApiBase, normalizeBackgroundPath, stripApiSuffix } from "@talkora/shared";
 import { getClientEnv } from "@/config/env";
 
 export type {
@@ -32,4 +32,16 @@ export const getBackendApiBaseUrl = (): string => {
 
 	const env = getClientEnv();
 	return normalizeApiBase(env.VITE_APP_BACKEND ?? "http://localhost:3001");
+};
+
+/**
+ * Resolve a background image path to a full URL.
+ *
+ * Paths starting with `/assets/` are served by the Fastify API's static plugin
+ * and need the API origin prepended. Legacy paths (e.g. `/bg2.png`, `/background-1.jpg`)
+ * are normalized to `/assets/backgrounds/<filename>` before prepending the API origin.
+ */
+export const resolveBackgroundUrl = (path: string): string => {
+	const normalized = normalizeBackgroundPath(path);
+	return `${stripApiSuffix(getBackendApiBaseUrl())}${normalized}`;
 };

@@ -29,7 +29,7 @@ export const CreateButton = React.forwardRef<
   React.ComponentRef<typeof Button>,
   CreateButtonProps
 >(({ resource, accessControl, meta, children, onClick, ...rest }, ref) => {
-  const { hidden, disabled, LinkComponent, to, label } = useCreateButton({
+  const { hidden, disabled, LinkComponent, to } = useCreateButton({
     resource,
     accessControl,
     meta,
@@ -57,9 +57,9 @@ export const CreateButton = React.forwardRef<
         }}
       >
         {children ?? (
-          <div className="flex items-center gap-2 font-semibold">
-            <Plus className="w-4 h-4" />
-            <span>{label ?? "Create"}</span>
+          <div className="inline-flex items-center gap-1.5 leading-none">
+            <Plus className="h-4 w-4" />
+            <span>Criar</span>
           </div>
         )}
       </LinkComponent>

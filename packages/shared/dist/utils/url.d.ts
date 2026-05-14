@@ -20,4 +20,18 @@ export declare function normalizeApiBase(rawBase: string): string;
  *   stripApiSuffix("http://localhost:3001/api") // "http://localhost:3001"
  */
 export declare function stripApiSuffix(apiBase: string): string;
+/**
+ * Normaliza um caminho de imagem de fundo para o formato canônico usado pelo
+ * Fastify API (`/assets/backgrounds/<file>`).
+ *
+ * Caminhos que já começam com `/assets/backgrounds/` são retornados sem alteração.
+ * Caminhos legados (ex: `/bg1.png`, `/background-1.jpg`) são mapeados para
+ * `/assets/backgrounds/<file>`.
+ *
+ * @example
+ *   normalizeBackgroundPath("/assets/backgrounds/bg1.png")   // "/assets/backgrounds/bg1.png"
+ *   normalizeBackgroundPath("/bg1.png")                       // "/assets/backgrounds/bg1.png"
+ *   normalizeBackgroundPath("/background-1.jpg")              // "/assets/backgrounds/background-1.jpg"
+ */
+export declare function normalizeBackgroundPath(path: string): string;
 //# sourceMappingURL=url.d.ts.map

@@ -1,8 +1,8 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { toApiRow } from '../../shared/db/mapper'
 import { salaScopedParamSchema } from '../http-common.schemas'
-import { atividadeCreateBodySchema } from './atividades.schemas'
-import { atividadeFieldMap } from './atividades.mappers'
+import { atividadeCreateBodySchema, salaAtividadesReplaceBodySchema } from './atividades.schemas'
+import { atividadeFieldMap, salaAtividadeApiFieldMap } from './atividades.mappers'
 import * as atividadesService from './atividades.service'
 
 const atividadesRoutes: FastifyPluginAsyncZod = async (fastify) => {
@@ -27,7 +27,23 @@ const atividadesRoutes: FastifyPluginAsyncZod = async (fastify) => {
     async (request) => {
       const salaId = request.params.id
       const rows = await atividadesService.listAtividadesForSala(fastify, salaId)
-      return rows.map((row) => toApiRow(row, atividadeFieldMap))
+      return rows.map((row) => toApiRow(row, salaAtividadeApiFieldMap))
+    }
+  )
+
+  fastify.put(
+    '/salas/:id/atividades',
+    {
+      schema: {
+        params: salaScopedParamSchema,
+        body: salaAtividadesReplaceBodySchema
+      }
+    },
+    async (request) => {
+      const salaId = request.params.id
+      await atividadesService.replaceAtividadesForSala(fastify, salaId, request.body.atividadeIds)
+      const rows = await atividadesService.listAtividadesForSala(fastify, salaId)
+      return rows.map((row) => toApiRow(row, salaAtividadeApiFieldMap))
     }
   )
 }

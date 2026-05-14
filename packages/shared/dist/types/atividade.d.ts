@@ -75,13 +75,15 @@ export declare const FeedbackSubmissaoSchema: z.ZodObject<{
 }, z.core.$strip>;
 export declare const AtividadeSchema: z.ZodObject<{
     id: z.ZodString;
-    salaId: z.ZodString;
+    salaId: z.ZodOptional<z.ZodString>;
+    salaAtividadeId: z.ZodOptional<z.ZodString>;
     titulo: z.ZodString;
     tipo: z.ZodEnum<{
         texto_com_pergunta: "texto_com_pergunta";
         multipla_escolha: "multipla_escolha";
     }>;
-    ordem: z.ZodNumber;
+    ordem: z.ZodOptional<z.ZodNumber>;
+    ativo: z.ZodOptional<z.ZodBoolean>;
     configAtividade: z.ZodUnion<readonly [z.ZodObject<{
         pergunta: z.ZodString;
         avaliacao: z.ZodDefault<z.ZodDiscriminatedUnion<[z.ZodObject<{
@@ -110,9 +112,19 @@ export declare const AtividadeSchema: z.ZodObject<{
     criadoEm: z.ZodOptional<z.ZodString>;
     atualizadoEm: z.ZodOptional<z.ZodString>;
 }, z.core.$strip>;
+export declare const SalaAtividadeSchema: z.ZodObject<{
+    id: z.ZodString;
+    salaId: z.ZodString;
+    atividadeId: z.ZodString;
+    ordem: z.ZodNumber;
+    ativo: z.ZodBoolean;
+    criadoEm: z.ZodOptional<z.ZodString>;
+    atualizadoEm: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>;
 export declare const SubmissaoSchema: z.ZodObject<{
     id: z.ZodString;
     atividadeId: z.ZodString;
+    salaAtividadeId: z.ZodOptional<z.ZodString>;
     participanteId: z.ZodString;
     resposta: z.ZodDiscriminatedUnion<[z.ZodObject<{
         tipo: z.ZodLiteral<"texto">;
@@ -129,6 +141,7 @@ export declare const SubmissaoSchema: z.ZodObject<{
     submetidoEm: z.ZodString;
 }, z.core.$strip>;
 export type Atividade = z.infer<typeof AtividadeSchema>;
+export type SalaAtividade = z.infer<typeof SalaAtividadeSchema>;
 export type RespostaAtividade = z.infer<typeof RespostaAtividadeSchema>;
 export type Submissao = z.infer<typeof SubmissaoSchema>;
 //# sourceMappingURL=atividade.d.ts.map

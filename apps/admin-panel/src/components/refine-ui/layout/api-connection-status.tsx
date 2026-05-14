@@ -52,12 +52,12 @@ export function ApiConnectionStatus({
         if (!cancelled) {
           setStatus({
             state: "online",
-            message: "Connected to the API.",
+            message: "Conectado à API.",
           });
         }
       } catch (error) {
         const message =
-          error instanceof Error ? error.message : "Failed to reach the API.";
+          error instanceof Error ? error.message : "Falha ao acessar a API.";
 
         if (!cancelled) {
           setStatus({
@@ -84,7 +84,7 @@ export function ApiConnectionStatus({
       return (
         <Badge variant="secondary" className={cn("gap-2 px-3 py-1", className)}>
           <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-          <span className={labelClassName}>API online</span>
+          <span className={labelClassName}>API conectada</span>
         </Badge>
       );
     }
@@ -93,7 +93,7 @@ export function ApiConnectionStatus({
       return (
         <Badge variant="secondary" className={cn("gap-2 px-3 py-1", className)}>
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          <span className={labelClassName}>Checking API</span>
+          <span className={labelClassName}>Verificando API</span>
         </Badge>
       );
     }
@@ -101,7 +101,7 @@ export function ApiConnectionStatus({
     return (
       <Badge variant="destructive" className={cn("gap-2 px-3 py-1", className)}>
         <WifiOff className="h-3.5 w-3.5" />
-        <span className={labelClassName}>API offline</span>
+        <span className={labelClassName}>API desconectada</span>
       </Badge>
     );
   }
@@ -111,7 +111,7 @@ export function ApiConnectionStatus({
       <div className="flex items-center justify-end">
         <Badge variant="secondary" className="gap-2 px-3 py-1">
           <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-          API online
+          API conectada
         </Badge>
       </div>
     );
@@ -122,7 +122,7 @@ export function ApiConnectionStatus({
       <div className="flex items-center justify-end">
         <Badge variant="secondary" className="gap-2 px-3 py-1">
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          Checking API
+          Verificando API
         </Badge>
       </div>
     );
@@ -132,13 +132,13 @@ export function ApiConnectionStatus({
     <Alert variant="destructive" className={cn("border-destructive/40")}>
       <WifiOff className="h-4 w-4" />
       <AlertTitle className="flex items-center gap-2">
-        API unavailable
+        API indisponível
         <AlertCircle className="h-4 w-4" />
       </AlertTitle>
       <AlertDescription>
-        <p>The admin panel could not connect to the API.</p>
+        <p>O painel administrativo não conseguiu conectar à API.</p>
         <p>{status.message}</p>
-        <p>Expected endpoint: {getHealthUrl()}</p>
+        <p>Endpoint esperado: {getHealthUrl()}</p>
       </AlertDescription>
     </Alert>
   );

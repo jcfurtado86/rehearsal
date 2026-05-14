@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -18,22 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@/lib/utils";
-import { REST_API_URL } from "@/providers/constants";
-import axios from "axios";
 import { getTipoAtividadeLabel } from "./tipo-labels";
-
-interface SalaOption {
-  id: string;
-  nome: string;
-}
-
-export interface AtividadeOrderItem {
-  id: string;
-  salaId: string;
-  titulo: string;
-  ordem: number;
-}
 
 const TIPOS_SUPORTADOS = ["texto_com_pergunta", "multipla_escolha"] as const;
 
@@ -63,53 +48,6 @@ const normalizeOpcoes = (raw: unknown): OpcaoItem[] => {
       return { id, rotulo };
     })
     .filter((item): item is OpcaoItem => Boolean(item));
-};
-
-const normalizeAtividadeOrderItem = (row: Record<string, unknown>): AtividadeOrderItem => ({
-  id: String(row.id),
-  salaId: String(row.salaId ?? ""),
-  titulo: String(row.titulo ?? row.id),
-  ordem: Number.isFinite(Number(row.ordem)) ? Number(row.ordem) : 0,
-});
-
-export const listAtividadesBySala = async (
-  salaId: string,
-): Promise<AtividadeOrderItem[]> => {
-  const response = await axios.get(`${REST_API_URL}/atividades`, {
-    params: {
-      salaId,
-      _sort: "ordem",
-      _order: "asc",
-    },
-  });
-  const rows = Array.isArray(response.data) ? response.data : [];
-  return rows
-    .map((row) => normalizeAtividadeOrderItem(row as Record<string, unknown>))
-    .sort((a, b) => a.ordem - b.ordem || a.titulo.localeCompare(b.titulo));
-};
-
-export const reorderExistingAtividade = async (
-  salaId: string,
-  atividadeId: string,
-  targetOrder: number,
-) => {
-  const atividades = await listAtividadesBySala(salaId);
-  const current = atividades.find((atividade) => atividade.id === atividadeId);
-  if (!current) return;
-
-  const siblings = atividades.filter((atividade) => atividade.id !== atividadeId);
-  const nextOrder = Math.min(Math.max(targetOrder, 0), siblings.length);
-  const reordered = [...siblings];
-  reordered.splice(nextOrder, 0, current);
-
-  await Promise.all(
-    reordered.map((atividade, index) => {
-      if (atividade.ordem === index) return Promise.resolve();
-      return axios.patch(`${REST_API_URL}/atividades/${atividade.id}`, {
-        ordem: index,
-      });
-    }),
-  );
 };
 
 export const buildConfigAtividade = (
@@ -190,7 +128,6 @@ interface Props {
   onSubmit: (values: Record<string, unknown>) => void;
   submitLabel: string;
   onCancel: () => void;
-  currentAtividadeId?: string;
 }
 
 export const AtividadeForm = ({
@@ -198,23 +135,8 @@ export const AtividadeForm = ({
   onSubmit,
   submitLabel,
   onCancel,
-  currentAtividadeId,
 }: Props) => {
-  const [salas, setSalas] = useState<SalaOption[]>([]);
-  const [atividades, setAtividades] = useState<AtividadeOrderItem[]>([]);
-  const [loadingAtividades, setLoadingAtividades] = useState(false);
   const [initialized, setInitialized] = useState(false);
-  const previousSalaIdRef = useRef("");
-
-  useEffect(() => {
-    axios
-      .get(`${REST_API_URL}/salas`)
-      .then((r) => {
-        const rows = Array.isArray(r.data) ? r.data : [];
-        setSalas(rows.map((row) => ({ id: String(row.id), nome: String(row.nome ?? row.id) })));
-      })
-      .catch(() => setSalas([]));
-  }, []);
 
   useEffect(() => {
     if (initialized) return;
@@ -223,80 +145,11 @@ export const AtividadeForm = ({
     if (ref.current) setInitialized(true);
   }, [form, initialized]);
 
-  const selectedSalaId = String(form.watch("salaId") ?? "");
   const tipo = String(form.watch("tipo") ?? "texto_com_pergunta");
-  const atividadeTitle = String(form.watch("titulo") ?? "").trim();
-  const selectedOrder = Number(form.watch("ordem") ?? 0);
   const opcoesDisponiveis = useMemo(() => {
     if (tipo !== "multipla_escolha") return [];
     return normalizeOpcoes(form.watch("opcoesItems"));
   }, [form, tipo]);
-
-  useEffect(() => {
-    if (!selectedSalaId) {
-      setAtividades([]);
-      return;
-    }
-
-    let cancelled = false;
-    setLoadingAtividades(true);
-    listAtividadesBySala(selectedSalaId)
-      .then((rows) => {
-        if (!cancelled) setAtividades(rows);
-      })
-      .catch(() => {
-        if (!cancelled) setAtividades([]);
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingAtividades(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedSalaId]);
-
-  const siblingAtividades = useMemo(
-    () =>
-      atividades
-        .filter((atividade) => atividade.id !== currentAtividadeId)
-        .sort((a, b) => a.ordem - b.ordem || a.titulo.localeCompare(b.titulo)),
-    [atividades, currentAtividadeId],
-  );
-
-  const maxOrder = siblingAtividades.length;
-  const clampedOrder = Math.min(
-    Math.max(Number.isFinite(selectedOrder) ? selectedOrder : 0, 0),
-    maxOrder,
-  );
-
-  useEffect(() => {
-    if (!selectedSalaId || loadingAtividades) return;
-
-    const salaChanged = previousSalaIdRef.current !== selectedSalaId;
-    previousSalaIdRef.current = selectedSalaId;
-
-    const rawOrder = Number(form.getValues("ordem"));
-    const shouldResetOrder =
-      salaChanged && !currentAtividadeId
-        ? true
-        : !Number.isFinite(rawOrder) || rawOrder < 0 || rawOrder > maxOrder;
-
-    if (shouldResetOrder) {
-      form.setValue("ordem", maxOrder, { shouldDirty: salaChanged });
-    }
-  }, [currentAtividadeId, form, loadingAtividades, maxOrder, selectedSalaId]);
-
-  const orderedPreview = useMemo(() => {
-    const preview = [...siblingAtividades];
-    preview.splice(clampedOrder, 0, {
-      id: "__current__",
-      salaId: selectedSalaId,
-      titulo: atividadeTitle || "Esta atividade",
-      ordem: clampedOrder,
-    });
-    return preview;
-  }, [atividadeTitle, clampedOrder, selectedSalaId, siblingAtividades]);
 
   const setOpcoes = (next: OpcaoItem[]) => {
     form.setValue("opcoesItems", next, { shouldDirty: true });
@@ -336,35 +189,6 @@ export const AtividadeForm = ({
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
         <FormField
           control={form.control}
-          name="salaId"
-          rules={{ required: "Sala é obrigatória" }}
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Sala</FormLabel>
-              <Select
-                onValueChange={field.onChange}
-                value={String(field.value ?? "")}
-              >
-                <FormControl>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Selecione uma sala" />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  {salas.map((sala) => (
-                    <SelectItem key={sala.id} value={sala.id}>
-                      {sala.nome}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
           name="titulo"
           rules={{ required: "Título é obrigatório" }}
           render={({ field }) => (
@@ -402,63 +226,6 @@ export const AtividadeForm = ({
                   </SelectItem>
                 </SelectContent>
               </Select>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="ordem"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Posição na sala</FormLabel>
-              <Select
-                disabled={!selectedSalaId || loadingAtividades}
-                onValueChange={(value) => field.onChange(Number(value))}
-                value={String(clampedOrder)}
-              >
-                <FormControl>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Selecione a posição" />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  {Array.from({ length: maxOrder + 1 }, (_, order) => (
-                    <SelectItem key={order} value={String(order)}>
-                      {order + 1} de {maxOrder + 1}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {selectedSalaId ? (
-                <div className="rounded-md border bg-muted/25 p-3">
-                  <p className="mb-2 text-xs font-medium text-muted-foreground">
-                    Ordem atual
-                  </p>
-                  <ol className="space-y-1 text-sm">
-                    {orderedPreview.map((atividade, index) => (
-                      <li
-                        key={`${atividade.id}-${index}`}
-                        className={cn(
-                          "flex items-center gap-2 rounded px-2 py-1",
-                          atividade.id === "__current__" &&
-                            "bg-background font-medium text-foreground shadow-xs",
-                        )}
-                      >
-                        <span className="w-6 shrink-0 text-xs text-muted-foreground">
-                          {index + 1}
-                        </span>
-                        <span className="truncate">{atividade.titulo}</span>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  Selecione uma sala para escolher a posição da atividade.
-                </p>
-              )}
               <FormMessage />
             </FormItem>
           )}
@@ -601,10 +368,10 @@ export const AtividadeForm = ({
             type="submit"
             disabled={form.formState.isSubmitting}
           >
-            {form.formState.isSubmitting ? "Saving..." : submitLabel}
+            {form.formState.isSubmitting ? "Salvando..." : submitLabel}
           </Button>
           <Button type="button" variant="outline" onClick={onCancel}>
-            Cancel
+            Cancelar
           </Button>
         </div>
       </form>

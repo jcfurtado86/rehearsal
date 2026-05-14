@@ -44,7 +44,7 @@ const salasSubmissoesRoutes: FastifyPluginAsyncZod = async (fastify) => {
       const { pontuacao, feedback } = evaluateResposta(avaliacao, respostaNorm)
 
       const row = await subRepo.upsertSubmissao(fastify, {
-        atividadeId,
+        salaAtividadeId: String(atividade.sala_atividade_id),
         participanteId: String(participante.id),
         respostaJson: JSON.stringify(respostaNorm),
         pontuacao,

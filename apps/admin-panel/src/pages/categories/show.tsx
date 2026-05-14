@@ -23,21 +23,9 @@ export const AtividadeShow = () => {
         <CardContent>
           <div className="space-y-4">
             <div>
-              <h4 className="text-sm font-medium mb-2">Sala</h4>
-              <p className="text-sm text-muted-foreground">
-                {record?.salaId || "-"}
-              </p>
-            </div>
-            <div>
               <h4 className="text-sm font-medium mb-2">Tipo</h4>
               <p className="text-sm text-muted-foreground">
                 {getTipoAtividadeLabel(record?.tipo)}
-              </p>
-            </div>
-            <div>
-              <h4 className="text-sm font-medium mb-2">Ordem</h4>
-              <p className="text-sm text-muted-foreground">
-                {record?.ordem ?? "-"}
               </p>
             </div>
             <div>

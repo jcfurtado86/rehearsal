@@ -8,7 +8,7 @@ import routerProvider, {
   UnsavedChangesNotifier,
 } from "@refinedev/react-router";
 import { BrowserRouter, Route, Routes } from "react-router";
-import { MessageSquareText } from "lucide-react";
+import { ClipboardList, DoorOpen, MessageSquare, MessageSquareText, Settings } from "lucide-react";
 import "./App.css";
 import { Layout } from "./components/refine-ui/layout/layout";
 import { Toaster } from "./components/refine-ui/notification/toaster";
@@ -58,6 +58,8 @@ function App() {
                   show: "/salas/show/:id",
                   meta: {
                     canDelete: true,
+                    icon: <DoorOpen className="h-4 w-4" />,
+                    label: "Salas",
                   },
                 },
                 {
@@ -68,15 +70,18 @@ function App() {
                   show: "/atividades/show/:id",
                   meta: {
                     canDelete: true,
+                    icon: <ClipboardList className="h-4 w-4" />,
+                    label: "Atividades",
                   },
                 },
                 {
                   name: "sala_configuracao",
-                  list: "/configuracao",
                   edit: "/salas/:id/configuracao",
                   show: "/configuracao/show/:id",
                   meta: {
                     canDelete: true,
+                    icon: <Settings className="h-4 w-4" />,
+                    label: "Configuração da Sala",
                   },
                 },
                 {
@@ -87,6 +92,8 @@ function App() {
                   show: "/mensagens/show/:id",
                   meta: {
                     canDelete: true,
+                    icon: <MessageSquare className="h-4 w-4" />,
+                    label: "Mensagens",
                   },
                 },
               ]}

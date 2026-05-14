@@ -22,7 +22,8 @@ const app: FastifyPluginAsync<AppOptions> = async (
   await fastify.register(FastifyEnv, EnvOptions)
   await fastify.register(fastifyStatic, {
     root: join(__dirname, '..', 'public'),
-    prefix: '/assets/'
+    prefix: '/assets/',
+    decorateReply: false
   })
 
   // Do not touch the following lines

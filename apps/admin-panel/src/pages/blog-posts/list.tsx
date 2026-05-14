@@ -2,15 +2,12 @@ import { useTable } from "@refinedev/react-table";
 import type { Sala } from "@talkora/shared";
 import { createColumnHelper } from "@tanstack/react-table";
 import React from "react";
-import { Link } from "react-router";
-
 import { DeleteButton } from "@/components/refine-ui/buttons/delete";
 import { EditButton } from "@/components/refine-ui/buttons/edit";
 import { ShowButton } from "@/components/refine-ui/buttons/show";
 import { DataTable } from "@/components/refine-ui/data-table/data-table";
 import { ListView, ListViewHeader } from "@/components/refine-ui/views/list-view";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 
 export const SalaList = () => {
   const columns = React.useMemo(() => {
@@ -34,9 +31,22 @@ export const SalaList = () => {
       }),
       columnHelper.accessor("duracaoMinutos", {
         id: "duracaoMinutos",
-        header: "Duração (min)",
+        header: "Duração",
         enableSorting: true,
-        cell: ({ getValue }) => getValue() ?? "-",
+        cell: ({ getValue }) => {
+          const value = getValue();
+          return value == null ? "Sem limite" : `${value} min`;
+        },
+      }),
+      columnHelper.accessor("pausada", {
+        id: "pausada",
+        header: "Pausada",
+        enableSorting: true,
+        cell: ({ getValue }) => (
+          <Badge variant={getValue() ? "destructive" : "outline"}>
+            {getValue() ? "Sim" : "Não"}
+          </Badge>
+        ),
       }),
       columnHelper.accessor("ativo", {
         id: "ativo",
@@ -62,19 +72,16 @@ export const SalaList = () => {
       }),
       columnHelper.display({
         id: "actions",
-        header: "Actions",
+        header: "Ações",
         cell: ({ row }) => (
           <div className="flex gap-2">
-            <Button size="sm" variant="outline" asChild>
-              <Link to={`/salas/${row.original.id}/configuracao`}>Config</Link>
-            </Button>
             <EditButton recordItemId={row.original.id} size="sm" />
             <ShowButton recordItemId={row.original.id} size="sm" />
             <DeleteButton recordItemId={row.original.id} size="sm" />
           </div>
         ),
         enableSorting: false,
-        size: 360,
+        size: 280,
       }),
     ];
   }, []);

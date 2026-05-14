@@ -167,20 +167,34 @@ CREATE TABLE salas_participantes (
 
 CREATE TABLE atividades (
   id               UUID         PRIMARY KEY DEFAULT uuidv7(),
-  sala_id          UUID         NOT NULL REFERENCES salas(id) ON DELETE CASCADE,
   titulo           VARCHAR(255) NOT NULL,
   tipo             TEXT         NOT NULL DEFAULT 'texto_com_pergunta' REFERENCES tipos_atividade(tipo),
-  ordem            INTEGER      NOT NULL DEFAULT 0,
   config_atividade JSONB        NOT NULL DEFAULT '{}'::JSONB,
   criado_em        TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
   atualizado_em    TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
-  UNIQUE (sala_id, ordem),
   CONSTRAINT chk_atividades_titulo_nao_vazio
     CHECK (btrim(titulo) <> ''),
-  CONSTRAINT chk_atividades_ordem_nao_negativa
-    CHECK (ordem >= 0),
   CONSTRAINT chk_atividades_config_objeto
     CHECK (jsonb_typeof(config_atividade) = 'object')
+);
+
+-- ------------------------------------------------------------
+-- SALAS_ATIVIDADES
+-- - vincula atividades reutilizaveis a uma sala com ordem propria
+-- ------------------------------------------------------------
+
+CREATE TABLE salas_atividades (
+  id            UUID        PRIMARY KEY DEFAULT uuidv7(),
+  sala_id       UUID        NOT NULL REFERENCES salas(id) ON DELETE CASCADE,
+  atividade_id  UUID        NOT NULL REFERENCES atividades(id) ON DELETE CASCADE,
+  ordem         INTEGER     NOT NULL DEFAULT 0,
+  ativo         BOOLEAN     NOT NULL DEFAULT TRUE,
+  criado_em     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (sala_id, ordem),
+  UNIQUE (sala_id, atividade_id),
+  CONSTRAINT chk_salas_atividades_ordem_nao_negativa
+    CHECK (ordem >= 0)
 );
 
 -- ------------------------------------------------------------
@@ -189,13 +203,13 @@ CREATE TABLE atividades (
 
 CREATE TABLE atividades_submissoes (
   id              UUID         PRIMARY KEY DEFAULT uuidv7(),
-  atividade_id    UUID         NOT NULL REFERENCES atividades(id) ON DELETE CASCADE,
+  sala_atividade_id UUID      NOT NULL REFERENCES salas_atividades(id) ON DELETE CASCADE,
   participante_id UUID         NOT NULL REFERENCES salas_participantes(id) ON DELETE CASCADE,
   resposta        JSONB        NOT NULL,
   pontuacao       NUMERIC(5,2),
   feedback        JSONB,
   submetido_em    TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
-  UNIQUE (atividade_id, participante_id),
+  UNIQUE (sala_atividade_id, participante_id),
   CONSTRAINT chk_atividades_submissoes_resposta_objeto
     CHECK (jsonb_typeof(resposta) = 'object'),
   CONSTRAINT chk_atividades_submissoes_feedback_objeto
@@ -257,11 +271,14 @@ CREATE INDEX idx_salas_participantes_sala_id
 CREATE INDEX idx_salas_participantes_usuario_id
   ON salas_participantes(usuario_id);
 
-CREATE INDEX idx_atividades_sala_id
-  ON atividades(sala_id);
+CREATE INDEX idx_salas_atividades_sala_id
+  ON salas_atividades(sala_id);
 
-CREATE INDEX idx_atividades_submissoes_atividade_id
-  ON atividades_submissoes(atividade_id);
+CREATE INDEX idx_salas_atividades_atividade_id
+  ON salas_atividades(atividade_id);
+
+CREATE INDEX idx_atividades_submissoes_sala_atividade_id
+  ON atividades_submissoes(sala_atividade_id);
 
 CREATE INDEX idx_atividades_submissoes_participante_id
   ON atividades_submissoes(participante_id);
@@ -312,4 +329,8 @@ CREATE TRIGGER trg_salas_participantes_atualizado_em
 
 CREATE TRIGGER trg_atividades_atualizado_em
   BEFORE UPDATE ON atividades
+  FOR EACH ROW EXECUTE FUNCTION fn_atualizar_timestamp();
+
+CREATE TRIGGER trg_salas_atividades_atualizado_em
+  BEFORE UPDATE ON salas_atividades
   FOR EACH ROW EXECUTE FUNCTION fn_atualizar_timestamp();

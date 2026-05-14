@@ -89,6 +89,7 @@ function formatBreadcrumbLabel(label: React.ReactNode) {
   const knownLabels: Record<string, string> = {
     atividades: "Atividades",
     configuracao: "Configuracao",
+    create: "CRIAR",
     mensagens: "Mensagens",
     salas: "Salas",
     "sala configuracao": "Configuracao da sala",

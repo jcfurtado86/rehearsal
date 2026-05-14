@@ -225,7 +225,7 @@ export function DataTable<TData extends BaseRecord>({
 }
 
 function getTableErrorMessage(error: unknown) {
-  if (!error) return "Failed to load data from the API.";
+  if (!error) return "Falha ao carregar dados da API.";
   if (typeof error === "string") return error;
   if (typeof error === "object") {
     const maybeMessage =
@@ -234,7 +234,7 @@ function getTableErrorMessage(error: unknown) {
         : null;
     if (maybeMessage) return maybeMessage;
   }
-  return "Failed to load data from the API.";
+  return "Falha ao carregar dados da API.";
 }
 
 function DataTableError({
@@ -249,7 +249,7 @@ function DataTableError({
       <TableCell colSpan={columnsLength} className="p-6">
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
-          <AlertTitle>Could not load table data</AlertTitle>
+          <AlertTitle>Não foi possível carregar os dados da tabela</AlertTitle>
           <AlertDescription>
             <p>{message}</p>
           </AlertDescription>
@@ -294,10 +294,10 @@ function DataTableNoData({
           }}
         >
           <div className={cn("text-lg", "font-semibold", "text-foreground")}>
-            No data to display
+            Nenhum dado para exibir
           </div>
           <div className={cn("text-sm", "text-muted-foreground")}>
-            This table is empty for the time being.
+            Esta tabela está vazia no momento.
           </div>
         </div>
       </TableCell>

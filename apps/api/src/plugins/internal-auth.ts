@@ -1,7 +1,16 @@
 import fp from 'fastify-plugin'
 import type { FastifyPluginAsync } from 'fastify'
 
-const PUBLIC_PREFIXES = ['/documentation', '/health', '/api/health']
+const PUBLIC_PATHS = new Set(['/', '/health', '/api/health'])
+const PUBLIC_PREFIXES = ['/documentation', '/assets']
+
+function getRequestPathname(rawUrl: string) {
+  try {
+    return new URL(rawUrl, 'http://localhost').pathname
+  } catch {
+    return rawUrl.split('?')[0] ?? rawUrl
+  }
+}
 
 declare module 'fastify' {
   export interface FastifyRequest {
@@ -14,7 +23,12 @@ declare module 'fastify' {
 
 const internalAuthPlugin: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('onRequest', async (request, reply) => {
-    if (request.url === '/' || PUBLIC_PREFIXES.some((prefix) => request.url.startsWith(prefix))) {
+    const pathname = getRequestPathname(request.raw.url ?? request.url)
+
+    if (
+      PUBLIC_PATHS.has(pathname) ||
+      PUBLIC_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
+    ) {
       return
     }
 
@@ -47,13 +61,15 @@ const internalAuthPlugin: FastifyPluginAsync = async (fastify) => {
     const expected = `Bearer ${fastify.config.INTERNAL_API_TOKEN}`
     const received = request.headers.authorization
     if (!received || received !== expected) {
-      return reply.code(401).send({ error: 'unauthorized internal API call' })
+      reply.code(401).send({ error: 'unauthorized internal API call' })
+      return reply
     }
 
     const rawUserId = request.headers['x-actor-user-id']
     const userId = typeof rawUserId === 'string' ? rawUserId.trim() : ''
     if (!userId) {
-      return reply.code(401).send({ error: 'missing actor user' })
+      reply.code(401).send({ error: 'missing actor user' })
+      return reply
     }
 
     const rawRole = request.headers['x-actor-role']

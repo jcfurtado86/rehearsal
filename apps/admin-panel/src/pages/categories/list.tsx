@@ -20,11 +20,6 @@ export const AtividadeList = () => {
         header: "ID",
         enableSorting: false,
       }),
-      columnHelper.accessor("salaId", {
-        id: "salaId",
-        header: "Sala",
-        enableSorting: true,
-      }),
       columnHelper.accessor("titulo", {
         id: "titulo",
         header: "Título",
@@ -35,11 +30,6 @@ export const AtividadeList = () => {
         header: "Tipo",
         enableSorting: true,
         cell: ({ getValue }) => getTipoAtividadeLabel(getValue()),
-      }),
-      columnHelper.accessor("ordem", {
-        id: "ordem",
-        header: "Ordem",
-        enableSorting: true,
       }),
       columnHelper.accessor("criadoEm", {
         id: "criadoEm",
@@ -52,7 +42,7 @@ export const AtividadeList = () => {
       }),
       columnHelper.display({
         id: "actions",
-        header: "Actions",
+        header: "Ações",
         cell: ({ row }) => (
           <div className="flex gap-2">
             <EditButton recordItemId={row.original.id} size="sm" />

@@ -9,7 +9,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { REST_API_URL } from "@/providers/constants";
+import { ASSETS_URL, REST_API_URL } from "@/providers/constants";
+import { normalizeBackgroundPath } from "@talkora/shared";
 import axios from "axios";
 
 interface AvatarOption {
@@ -34,7 +35,7 @@ export const SalaConfiguracaoShow = () => {
   }, [avatarId]);
 
   const backgroundPreviewUrl = imagemFundo
-    ? `${REST_API_URL}${imagemFundo}`
+    ? `${ASSETS_URL}${normalizeBackgroundPath(imagemFundo)}`
     : null;
 
   return (

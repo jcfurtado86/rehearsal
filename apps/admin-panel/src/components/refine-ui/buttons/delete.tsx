@@ -61,7 +61,7 @@ export const DeleteButton = React.forwardRef<
 
   if (isHidden) return null;
 
-  const confirmCancelText = defaultCancelLabel;
+  const confirmCancelText = "Cancelar";
   const confirmOkText = defaultConfirmOkLabel;
   const confirmTitle = defaultConfirmTitle;
 

@@ -13,6 +13,7 @@ import {
 	ResizablePanelGroup,
 } from "@/components/ui/resizable";
 import { useRealtimeAudio } from "@/hooks/useRealtimeAudio";
+import { resolveBackgroundUrl } from "@/lib/backend-api";
 import { getOrCreateSession } from "@/server/chat.functions";
 import { useAudioStore } from "@/stores/audio-store";
 import { useAvatarStore } from "@/stores/avatar-store";
@@ -54,7 +55,7 @@ function ChatRoute() {
 		const modelPath = `/models/${modelBase}.glb`;
 		const bg =
 			configuracao?.imagemFundo?.trim() && configuracao.imagemFundo.length > 0
-				? configuracao.imagemFundo.trim()
+				? resolveBackgroundUrl(configuracao.imagemFundo.trim())
 				: "/bg2.png";
 		useAvatarStore.getState().setAvatarVisual(modelPath, bg);
 

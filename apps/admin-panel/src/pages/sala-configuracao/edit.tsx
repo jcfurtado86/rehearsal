@@ -30,7 +30,7 @@ export const SalaConfiguracaoEdit = () => {
       <SalaConfiguracaoForm
         form={form}
         onSubmit={onSubmit}
-        submitLabel="Save"
+        submitLabel="Salvar"
         onCancel={() => navigate(-1)}
       />
     </EditView>

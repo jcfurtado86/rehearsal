@@ -25,6 +25,8 @@ const DEFAULTS = {
 	avatarModelName: "avatar2highquality-oc",
 	avatarDescription: "Empresário de pequeno porte para treino de elicitação de requisitos.",
 	salaId: "11111111-1111-7111-8111-111111111111",
+	descricaoAtividadeId: "22222222-2222-7222-8222-222222222222",
+	plataformaAtividadeId: "33333333-3333-7333-8333-333333333333",
 	salaNome: "Elicitação com Stakeholder",
 	salaCodigoConvite: "TALK01",
 	duracaoMinutos: 10,
@@ -186,7 +188,7 @@ async function main() {
 			await client.query(
 				`INSERT INTO salas_configuracoes
             (sala_id, avatar_id, prompt_sistema, imagem_fundo, config_extra, microfone_permitido, pontuacao_habilitada)
-         VALUES ($1, $2, $3, '/bg1.png', '{}'::jsonb, TRUE, FALSE)
+         VALUES ($1, $2, $3, '/assets/backgrounds/bg1.png', '{}'::jsonb, TRUE, FALSE)
          ON CONFLICT (sala_id) DO UPDATE
          SET avatar_id = EXCLUDED.avatar_id,
              prompt_sistema = EXCLUDED.prompt_sistema,
@@ -197,26 +199,48 @@ async function main() {
 				[DEFAULTS.salaId, avatarId, DEFAULTS.systemPrompt],
 			);
 
-			await client.query(
-				`DELETE FROM atividades WHERE sala_id = $1 AND ordem NOT IN (0, 1)`,
-				[DEFAULTS.salaId],
-			);
-
-			await client.query(
-				`INSERT INTO atividades (sala_id, titulo, tipo, ordem, config_atividade)
-         VALUES
-           ($1, $2, 'texto_com_pergunta', 0, $3::jsonb),
-           ($1, $4, 'multipla_escolha', 1, $5::jsonb)
-         ON CONFLICT (sala_id, ordem) DO UPDATE
+			const descricaoAtividadeResult = await client.query<{ id: string }>(
+				`INSERT INTO atividades (id, titulo, tipo, config_atividade)
+         VALUES ($1, $2, 'texto_com_pergunta', $3::jsonb)
+         ON CONFLICT (id) DO UPDATE
          SET titulo = EXCLUDED.titulo,
              tipo = EXCLUDED.tipo,
-             config_atividade = EXCLUDED.config_atividade`,
+             config_atividade = EXCLUDED.config_atividade
+         RETURNING id`,
 				[
-					DEFAULTS.salaId,
+					DEFAULTS.descricaoAtividadeId,
 					"Descrição resumida do projeto",
 					JSON.stringify(descricaoProjetoAtividade),
+				],
+			);
+			const plataformaAtividadeResult = await client.query<{ id: string }>(
+				`INSERT INTO atividades (id, titulo, tipo, config_atividade)
+         VALUES ($1, $2, 'multipla_escolha', $3::jsonb)
+         ON CONFLICT (id) DO UPDATE
+         SET titulo = EXCLUDED.titulo,
+             tipo = EXCLUDED.tipo,
+             config_atividade = EXCLUDED.config_atividade
+         RETURNING id`,
+				[
+					DEFAULTS.plataformaAtividadeId,
 					"Plataforma da aplicação",
 					JSON.stringify(plataformaAtividade),
+				],
+			);
+
+			await client.query(`DELETE FROM salas_atividades WHERE sala_id = $1`, [
+				DEFAULTS.salaId,
+			]);
+
+			await client.query(
+				`INSERT INTO salas_atividades (sala_id, atividade_id, ordem, ativo)
+         VALUES
+           ($1, $2, 0, TRUE),
+           ($1, $3, 1, TRUE)`,
+				[
+					DEFAULTS.salaId,
+					descricaoAtividadeResult.rows[0].id,
+					plataformaAtividadeResult.rows[0].id,
 				],
 			);
 

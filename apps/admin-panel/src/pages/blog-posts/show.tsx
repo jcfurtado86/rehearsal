@@ -1,9 +1,8 @@
 import { useShow } from "@refinedev/core";
-import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { useEffect, useMemo, useState } from "react";
 
 import { ShowView } from "@/components/refine-ui/views/show-view";
-import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import {
   Card,
   CardContent,
@@ -11,15 +10,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
-import { Badge } from "@/components/ui/badge";
-import { REST_API_URL } from "@/providers/constants";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ASSETS_URL, REST_API_URL } from "@/providers/constants";
+import { normalizeBackgroundPath } from "@talkora/shared";
 import axios from "axios";
 import { getTipoAtividadeLabel } from "../categories/tipo-labels";
 
 interface Participante {
   id: string;
-  salaId: string;
   usuarioId: string;
   pontuacaoFinal: number | null;
   entrouEm: string;
@@ -28,226 +26,362 @@ interface Participante {
 
 interface Atividade {
   id: string;
-  salaId: string;
+  salaAtividadeId: string;
   titulo: string;
   tipo: string;
   ordem: number;
-  configAtividade: Record<string, unknown>;
 }
 
 interface Submissao {
   id: string;
-  atividadeId: string;
+  atividadeId?: string;
+  salaAtividadeId?: string;
   participanteId: string;
-  resposta: { tipo: string; valor?: string; opcaoId?: string };
+  resposta: Record<string, unknown>;
   pontuacao: number | null;
-  feedback: { correta: boolean; mensagem?: string } | null;
-  submetidoEm: string;
+  feedback?: { correta?: boolean; mensagem?: string } | null;
+  submetidoEm?: string;
+}
+
+interface Mensagem {
+  id: string;
+  role: string;
+  content: string;
+  userId?: string | null;
+  avatarId?: string | null;
+  createdAt?: string;
 }
 
 export const SalaShow = () => {
   const { result: record } = useShow({});
   const salaId = record?.id as string | undefined;
 
+  const [config, setConfig] = useState<Record<string, unknown> | null>(null);
   const [participantes, setParticipantes] = useState<Participante[]>([]);
   const [atividades, setAtividades] = useState<Atividade[]>([]);
   const [submissoes, setSubmissoes] = useState<Submissao[]>([]);
+  const [mensagens, setMensagens] = useState<Mensagem[]>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!salaId) return;
+
     setLoading(true);
-    Promise.all([
+    void Promise.all([
+      axios.get(`${REST_API_URL}/salas/${salaId}/configuracao`).catch(() => ({ data: null })),
       axios.get(`${REST_API_URL}/participantes`, { params: { salaId } }),
-      axios.get(`${REST_API_URL}/atividades`, { params: { salaId } }),
+      axios.get(`${REST_API_URL}/salas/${salaId}/atividades`),
       axios.get(`${REST_API_URL}/submissoes`),
+      axios.get(`${REST_API_URL}/mensagens`, { params: { salaId } }),
     ])
-      .then(([partResp, ativResp, subResp]) => {
-        setParticipantes(
-          Array.isArray(partResp.data) ? partResp.data : []
-        );
-        const ativs = Array.isArray(ativResp.data) ? ativResp.data : [];
-        setAtividades(ativs.sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0)));
-        setSubmissoes(Array.isArray(subResp.data) ? subResp.data : []);
-      })
-      .catch(() => {})
+      .then(
+        ([
+          configResponse,
+          participantesResponse,
+          atividadesResponse,
+          submissoesResponse,
+          mensagensResponse,
+        ]) => {
+          setConfig(configResponse.data ?? null);
+          setParticipantes(
+            Array.isArray(participantesResponse.data)
+              ? participantesResponse.data
+              : [],
+          );
+          setAtividades(
+            (Array.isArray(atividadesResponse.data)
+              ? atividadesResponse.data
+              : []
+            ).sort((a, b) => Number(a.ordem ?? 0) - Number(b.ordem ?? 0)),
+          );
+          setSubmissoes(
+            Array.isArray(submissoesResponse.data) ? submissoesResponse.data : [],
+          );
+          setMensagens(
+            Array.isArray(mensagensResponse.data) ? mensagensResponse.data : [],
+          );
+        },
+      )
       .finally(() => setLoading(false));
   }, [salaId]);
 
-  const getSubmissao = (participanteId: string, atividadeId: string) =>
-    submissoes.find(
-      (s) => s.participanteId === participanteId && s.atividadeId === atividadeId
+  const salaAtividadeIds = useMemo(
+    () => new Set(atividades.map((atividade) => atividade.salaAtividadeId)),
+    [atividades],
+  );
+
+  const salaSubmissoes = useMemo(
+    () =>
+      submissoes.filter(
+        (submissao) =>
+          submissao.salaAtividadeId &&
+          salaAtividadeIds.has(submissao.salaAtividadeId),
+      ),
+    [salaAtividadeIds, submissoes],
+  );
+
+  const getSubmissao = (participanteId: string, atividade: Atividade) =>
+    salaSubmissoes.find(
+      (submissao) =>
+        submissao.participanteId === participanteId &&
+        (submissao.salaAtividadeId === atividade.salaAtividadeId ||
+          submissao.atividadeId === atividade.id),
     );
 
-  const formatResposta = (s: Submissao | undefined) => {
-    if (!s) return "-";
-    if (s.resposta.tipo === "texto") return s.resposta.valor ?? "-";
-    if (s.resposta.tipo === "opcao_unica") return `Opção: ${s.resposta.opcaoId}`;
-    return JSON.stringify(s.resposta);
-  };
+  const backgroundUrl =
+    typeof config?.imagemFundo === "string" && config.imagemFundo
+      ? `${ASSETS_URL}${normalizeBackgroundPath(config.imagemFundo)}`
+      : null;
 
   return (
     <ShowView>
       <Card>
         <CardHeader>
-          <CardTitle>{record?.nome}</CardTitle>
-          <CardDescription>ID: {record?.id}</CardDescription>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <CardTitle>{String(record?.nome ?? "Sala")}</CardTitle>
+              <CardDescription>ID: {String(record?.id ?? "-")}</CardDescription>
+            </div>
+            <div className="flex gap-2">
+              <Badge variant={record?.ativo ? "default" : "secondary"}>
+                {record?.ativo ? "Ativa" : "Inativa"}
+              </Badge>
+              <Badge variant={record?.pausada ? "destructive" : "outline"}>
+                {record?.pausada ? "Pausada" : "Aberta"}
+              </Badge>
+            </div>
+          </div>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div>
-            <h4 className="text-sm font-medium mb-2">Dono</h4>
-            <p className="text-sm text-muted-foreground">{record?.donoId}</p>
-          </div>
-          <Separator />
-          <div>
-            <h4 className="text-sm font-medium mb-2">Duração (min)</h4>
-            <p className="text-sm text-muted-foreground">
-              {record?.duracaoMinutos ?? "-"}
-            </p>
-          </div>
-          <Separator />
-          <div>
-            <h4 className="text-sm font-medium mb-2">Pausada</h4>
-            <p className="text-sm text-muted-foreground">
-              {record?.pausada ? "Sim" : "Não"}
-            </p>
-          </div>
-          <Separator />
-          <div>
-            <h4 className="text-sm font-medium mb-2">Ativa</h4>
-            <p className="text-sm text-muted-foreground">
-              {record?.ativo ? "Sim" : "Não"}
-            </p>
-          </div>
-          <Separator />
-          <Button asChild>
-            <Link to={`/salas/${record?.id}/configuracao`}>
-              Configurar Prompt/Avatar
-            </Link>
-          </Button>
+        <CardContent className="grid gap-4 md:grid-cols-4">
+          <Metric label="Dono" value={String(record?.donoId ?? "-")} />
+          <Metric
+            label="Convite"
+            value={String(record?.codigoConvite ?? "-")}
+          />
+          <Metric
+            label="Duracao"
+            value={
+              record?.duracaoMinutos == null
+                ? "Sem limite"
+                : `${record.duracaoMinutos} min`
+            }
+          />
+          <Metric
+            label="Resumo"
+            value={`${participantes.length} participantes, ${atividades.length} atividades`}
+          />
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Participantes e Respostas</CardTitle>
-          <CardDescription>
-            {loading
-              ? "Carregando..."
-              : `${participantes.length} participante(s), ${atividades.length} atividade(s)`}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {participantes.length === 0 && !loading && (
-            <p className="text-sm text-muted-foreground">
-              Nenhum participante nesta sala.
-            </p>
-          )}
-          {participantes.length > 0 && (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b">
-                    <th className="text-left py-2 pr-4 font-medium">
-                      Participante
-                    </th>
-                    <th className="text-left py-2 pr-4 font-medium">
-                      Entrou em
-                    </th>
-                    <th className="text-left py-2 pr-4 font-medium">
-                      Concluído em
-                    </th>
-                    <th className="text-left py-2 pr-4 font-medium">
-                      Pontuação
-                    </th>
-                    {atividades.map((atv) => (
-                      <th
-                        key={atv.id}
-                        className="text-left py-2 pr-4 font-medium max-w-[200px]"
-                      >
-                        <span className="block truncate" title={atv.titulo}>
-                          {atv.titulo}
-                        </span>
-                        <span className="text-xs text-muted-foreground font-normal">
-                          {getTipoAtividadeLabel(atv.tipo)}
-                        </span>
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {participantes.map((p) => (
-                    <tr key={p.id} className="border-b last:border-0">
-                      <td className="py-2 pr-4">
-                        <span className="font-mono text-xs">
-                          {p.usuarioId?.substring(0, 8)}...
-                        </span>
-                      </td>
-                      <td className="py-2 pr-4 text-muted-foreground">
-                        {p.entrouEm
-                          ? new Date(p.entrouEm).toLocaleString()
-                          : "-"}
-                      </td>
-                      <td className="py-2 pr-4 text-muted-foreground">
-                        {p.concluidoEm
-                          ? new Date(p.concluidoEm).toLocaleString()
-                          : "-"}
-                      </td>
-                      <td className="py-2 pr-4">
-                        {p.pontuacaoFinal != null ? (
-                          <Badge variant="outline">
-                            {p.pontuacaoFinal}
-                          </Badge>
-                        ) : (
-                          "-"
-                        )}
-                      </td>
-                      {atividades.map((atv) => {
-                        const sub = getSubmissao(p.id, atv.id);
-                        return (
-                          <td
-                            key={atv.id}
-                            className="py-2 pr-4 max-w-[200px]"
+      <Tabs defaultValue="configuracao" className="space-y-4">
+        <TabsList className="flex h-auto w-full flex-wrap justify-start">
+          <TabsTrigger value="configuracao">Configuracao</TabsTrigger>
+          <TabsTrigger value="atividades">Atividades</TabsTrigger>
+          <TabsTrigger value="participantes">Participantes</TabsTrigger>
+          <TabsTrigger value="mensagens">Mensagens</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="configuracao">
+          <Card>
+            <CardHeader>
+              <CardTitle>Configuracao da sala</CardTitle>
+              <CardDescription>
+                Avatar, prompt, background e controles da experiencia.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-6 lg:grid-cols-[280px_1fr]">
+              <div className="space-y-3">
+                <div className="aspect-video overflow-hidden rounded-md border bg-muted">
+                  {backgroundUrl ? (
+                    <img
+                      src={backgroundUrl}
+                      alt="Background da sala"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+                      Sem background
+                    </div>
+                  )}
+                </div>
+                <Metric label="Avatar" value={String(config?.avatarId ?? "-")} />
+                <Metric
+                  label="Microfone"
+                  value={config?.microfonePermitido ? "Permitido" : "Bloqueado"}
+                />
+                <Metric
+                  label="Pontuacao"
+                  value={config?.pontuacaoHabilitada ? "Habilitada" : "Desabilitada"}
+                />
+              </div>
+              <div>
+                <h3 className="mb-2 text-sm font-medium">Prompt de sistema</h3>
+                <pre className="whitespace-pre-wrap rounded-md border bg-muted/30 p-3 text-sm text-muted-foreground">
+                  {String(config?.promptSistema ?? "Nenhuma configuracao encontrada.")}
+                </pre>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="atividades">
+          <Card>
+            <CardHeader>
+              <CardTitle>Atividades selecionadas</CardTitle>
+              <CardDescription>
+                Ordem em que as atividades aparecem nesta sala.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {atividades.length === 0 && !loading ? (
+                <p className="text-sm text-muted-foreground">
+                  Nenhuma atividade vinculada.
+                </p>
+              ) : (
+                atividades.map((atividade, index) => (
+                  <div
+                    key={atividade.salaAtividadeId}
+                    className="flex items-center gap-3 rounded-md border p-3"
+                  >
+                    <span className="w-8 text-sm text-muted-foreground">
+                      {index + 1}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium">{atividade.titulo}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {getTipoAtividadeLabel(atividade.tipo)}
+                      </p>
+                    </div>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="participantes">
+          <Card>
+            <CardHeader>
+              <CardTitle>Participantes e respostas</CardTitle>
+              <CardDescription>
+                {loading
+                  ? "Carregando..."
+                  : `${participantes.length} participante(s), ${salaSubmissoes.length} resposta(s)`}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {participantes.length === 0 && !loading ? (
+                <p className="text-sm text-muted-foreground">
+                  Nenhum participante nesta sala.
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b">
+                        <th className="py-2 pr-4 text-left font-medium">
+                          Participante
+                        </th>
+                        <th className="py-2 pr-4 text-left font-medium">
+                          Pontuacao
+                        </th>
+                        {atividades.map((atividade) => (
+                          <th
+                            key={atividade.salaAtividadeId}
+                            className="max-w-[220px] py-2 pr-4 text-left font-medium"
                           >
-                            {sub ? (
-                              <div>
-                                <span
-                                  className="block truncate"
-                                  title={formatResposta(sub)}
-                                >
-                                  {formatResposta(sub)}
-                                </span>
-                                {sub.feedback && (
-                                  <Badge
-                                    variant={
-                                      sub.feedback.correta
-                                        ? "default"
-                                        : "destructive"
-                                    }
-                                    className="mt-1 text-xs"
-                                  >
-                                    {sub.feedback.correta
-                                      ? "Correta"
-                                      : "Incorreta"}
-                                  </Badge>
-                                )}
-                              </div>
-                            ) : (
-                              <span className="text-muted-foreground">
-                                -
-                              </span>
-                            )}
+                            <span className="block truncate">
+                              {atividade.titulo}
+                            </span>
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {participantes.map((participante) => (
+                        <tr key={participante.id} className="border-b last:border-0">
+                          <td className="py-2 pr-4 font-mono text-xs">
+                            {participante.usuarioId}
                           </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                          <td className="py-2 pr-4">
+                            {participante.pontuacaoFinal ?? "-"}
+                          </td>
+                          {atividades.map((atividade) => {
+                            const submissao = getSubmissao(participante.id, atividade);
+                            return (
+                              <td
+                                key={atividade.salaAtividadeId}
+                                className="max-w-[220px] py-2 pr-4"
+                              >
+                                {submissao ? (
+                                  <span
+                                    className="block truncate"
+                                    title={formatResposta(submissao)}
+                                  >
+                                    {formatResposta(submissao)}
+                                  </span>
+                                ) : (
+                                  <span className="text-muted-foreground">-</span>
+                                )}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="mensagens">
+          <Card>
+            <CardHeader>
+              <CardTitle>Mensagens</CardTitle>
+              <CardDescription>Historico de conversa desta sala.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {mensagens.length === 0 && !loading ? (
+                <p className="text-sm text-muted-foreground">
+                  Nenhuma mensagem registrada.
+                </p>
+              ) : (
+                mensagens.map((mensagem) => (
+                  <div key={mensagem.id} className="rounded-md border p-3">
+                    <div className="mb-1 flex flex-wrap items-center gap-2">
+                      <Badge variant="outline">{mensagem.role}</Badge>
+                      <span className="text-xs text-muted-foreground">
+                        {mensagem.createdAt
+                          ? new Date(mensagem.createdAt).toLocaleString()
+                          : "-"}
+                      </span>
+                    </div>
+                    <p className="whitespace-pre-wrap text-sm">{mensagem.content}</p>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
     </ShowView>
   );
 };
+
+function Metric({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <p className="text-xs font-medium uppercase text-muted-foreground">{label}</p>
+      <p className="break-words text-sm">{value}</p>
+    </div>
+  );
+}
+
+function formatResposta(submissao: Submissao) {
+  const resposta = submissao.resposta ?? {};
+  if (resposta.tipo === "texto") return String(resposta.valor ?? "-");
+  if (resposta.tipo === "opcao_unica") return `Opcao: ${String(resposta.opcaoId ?? "-")}`;
+  return JSON.stringify(resposta);
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { type BaseKey, useEditButton } from "@refinedev/core";
 import { Pencil } from "lucide-react";
 import React from "react";
@@ -51,7 +52,7 @@ export const EditButton = React.forwardRef<
     if (isHidden) return null;
 
     return (
-      <Button {...rest} ref={ref} disabled={isDisabled} asChild>
+      <Button variant="outline" {...rest} ref={ref} disabled={isDisabled} asChild className={cn("border-blue-200 text-blue-700 hover:bg-blue-50 hover:text-blue-800 dark:border-blue-800 dark:text-blue-400 dark:hover:bg-blue-950", rest.className)}>
         <LinkComponent
           to={to}
           replace={false}

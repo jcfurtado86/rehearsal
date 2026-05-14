@@ -1,3 +1,4 @@
+import { AvatarPreview } from "@/components/avatar/avatar-preview";
 import { Textarea } from "@/components/ui/textarea";
 import { useEffect, useState } from "react";
 
@@ -17,7 +18,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { REST_API_URL } from "@/providers/constants";
+import { ASSETS_URL, REST_API_URL } from "@/providers/constants";
+import { normalizeBackgroundPath } from "@talkora/shared";
 import axios from "axios";
 
 interface AvatarOption {
@@ -70,7 +72,7 @@ export const SalaConfiguracaoForm = ({
   form,
   onSubmit,
   submitLabel,
-  cancelLabel = "Cancel",
+  cancelLabel = "Cancelar",
   onCancel,
 }: Props) => {
   const [avatares, setAvatares] = useState<AvatarOption[]>([]);
@@ -95,204 +97,203 @@ export const SalaConfiguracaoForm = ({
   }, []);
 
   const backgroundPreviewUrl = imagemFundo
-    ? `${REST_API_URL}${String(imagemFundo)}`
+    ? `${ASSETS_URL}${normalizeBackgroundPath(String(imagemFundo))}`
     : null;
+  const modelPreviewUrl = selectedAvatar ? `${ASSETS_URL}/assets/models/${selectedAvatar.nomeModelo}.glb` : null;
 
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-        <FormField
-          control={form.control}
-          name="avatarId"
-          rules={{ required: "Avatar é obrigatório" }}
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Avatar</FormLabel>
-              <Select
-                onValueChange={field.onChange}
-                value={String(field.value ?? "")}
-              >
-                <FormControl>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Selecione um avatar" />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  {avatares.map((a) => (
-                    <SelectItem key={a.id} value={a.id}>
-                      {a.nome}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {selectedAvatar && (
-                <p className="text-xs text-muted-foreground mt-1">
-                  Modelo: {selectedAvatar.nomeModelo}.glb
-                </p>
+        <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
+          <div className="space-y-6">
+            <FormField
+              control={form.control}
+              name="avatarId"
+              rules={{ required: "Avatar é obrigatório" }}
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Avatar</FormLabel>
+                  <Select
+                    onValueChange={field.onChange}
+                    value={String(field.value ?? "")}
+                  >
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Selecione um avatar" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {avatares.map((a) => (
+                        <SelectItem key={a.id} value={a.id}>
+                          {a.nome}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {selectedAvatar && (
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Modelo: {selectedAvatar.nomeModelo}.glb
+                    </p>
+                  )}
+                  <FormMessage />
+                </FormItem>
               )}
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+            />
 
-        <FormField
-          control={form.control}
-          name="promptSistema"
-          rules={{ required: "Prompt de sistema é obrigatório" }}
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Prompt de Sistema</FormLabel>
-              <FormControl>
-                <Textarea {...field} value={String(field.value ?? "")} rows={8} />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="imagemFundo"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Imagem de fundo</FormLabel>
-              <Select
-                onValueChange={field.onChange}
-                value={String(field.value ?? "")}
-              >
-                <FormControl>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Selecione um background" />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  {backgrounds.map((bg) => (
-                    <SelectItem key={bg.path} value={bg.path}>
-                      {bg.nome} ({bg.path})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {backgroundPreviewUrl && (
-                <div className="mt-2">
-                  <img
-                    src={backgroundPreviewUrl}
-                    alt="Preview do fundo"
-                    className="max-h-40 rounded border object-cover"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).style.display = "none";
-                    }}
-                  />
-                </div>
+            <FormField
+              control={form.control}
+              name="imagemFundo"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Imagem de fundo</FormLabel>
+                  <Select
+                    onValueChange={field.onChange}
+                    value={String(field.value ?? "")}
+                  >
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Selecione um background" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {backgrounds.map((bg) => (
+                        <SelectItem key={bg.path} value={bg.path}>
+                        {bg.nome}
+                      </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
               )}
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+            />
 
-        <FormField
-          control={form.control}
-          name="modo"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Modo</FormLabel>
-              <Select
-                onValueChange={field.onChange}
-                value={String(field.value ?? "api")}
-              >
-                <FormControl>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Selecione o modo" />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  <SelectItem value="api">api</SelectItem>
-                  <SelectItem value="servidor_local">servidor_local</SelectItem>
-                </SelectContent>
-              </Select>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+            <FormField
+              control={form.control}
+              name="promptSistema"
+              rules={{ required: "Prompt de sistema é obrigatório" }}
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Prompt de Sistema</FormLabel>
+                  <FormControl>
+                    <Textarea {...field} value={String(field.value ?? "")} rows={6} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
-        <FormField
-          control={form.control}
-          name="microfonePermitido"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Microfone Permitido</FormLabel>
-              <Select
-                onValueChange={field.onChange}
-                value={String(field.value ?? "true")}
-              >
-                <FormControl>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Selecione" />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  <SelectItem value="true">Sim</SelectItem>
-                  <SelectItem value="false">Não</SelectItem>
-                </SelectContent>
-              </Select>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FormField
+                control={form.control}
+                name="modo"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Modo</FormLabel>
+                    <Select
+                      onValueChange={field.onChange}
+                      value={String(field.value ?? "api")}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Selecione o modo" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="api">api</SelectItem>
+                        <SelectItem value="servidor_local">servidor_local</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
-        <FormField
-          control={form.control}
-          name="pontuacaoHabilitada"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Pontuação Habilitada</FormLabel>
-              <Select
-                onValueChange={field.onChange}
-                value={String(field.value ?? "false")}
-              >
-                <FormControl>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Selecione" />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  <SelectItem value="true">Sim</SelectItem>
-                  <SelectItem value="false">Não</SelectItem>
-                </SelectContent>
-              </Select>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+              <FormField
+                control={form.control}
+                name="microfonePermitido"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Microfone Permitido</FormLabel>
+                    <Select
+                      onValueChange={field.onChange}
+                      value={String(field.value ?? "true")}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Selecione" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="true">Sim</SelectItem>
+                        <SelectItem value="false">Não</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
 
-        <FormField
-          control={form.control}
-          name="configExtra"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Config Extra (JSON)</FormLabel>
-              <FormControl>
-                <Textarea
-                  {...field}
-                  value={
-                    typeof field.value === "string"
-                      ? field.value
-                      : JSON.stringify(field.value ?? {}, null, 2)
-                  }
-                  rows={8}
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+            <FormField
+              control={form.control}
+              name="pontuacaoHabilitada"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Pontuação Habilitada</FormLabel>
+                  <Select
+                    onValueChange={field.onChange}
+                    value={String(field.value ?? "false")}
+                  >
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Selecione" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="true">Sim</SelectItem>
+                      <SelectItem value="false">Não</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="configExtra"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Config Extra (JSON)</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      {...field}
+                      value={
+                        typeof field.value === "string"
+                          ? field.value
+                          : JSON.stringify(field.value ?? {}, null, 2)
+                      }
+                      rows={4}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </div>
+
+          <div className="space-y-4">
+            <AvatarPreview modelUrl={modelPreviewUrl} backgroundUrl={backgroundPreviewUrl} />
+          </div>
+        </div>
 
         <div className="flex gap-2">
           <Button
             type="submit"
             disabled={form.formState.isSubmitting}
           >
-            {form.formState.isSubmitting ? "Saving..." : submitLabel}
+            {form.formState.isSubmitting ? "Salvando..." : submitLabel}
           </Button>
           <Button type="button" variant="outline" onClick={onCancel}>
             {cancelLabel}

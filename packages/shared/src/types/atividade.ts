@@ -53,11 +53,23 @@ export const FeedbackSubmissaoSchema = z.object({
 
 export const AtividadeSchema = z.object({
 	id: z.string(),
-	salaId: z.string(),
+	salaId: z.string().optional(),
+	salaAtividadeId: z.string().optional(),
 	titulo: z.string(),
 	tipo: z.enum(["texto_com_pergunta", "multipla_escolha"]),
-	ordem: z.number(),
+	ordem: z.number().optional(),
+	ativo: z.boolean().optional(),
 	configAtividade: ConfigAtividadeSchema,
+	criadoEm: z.string().optional(),
+	atualizadoEm: z.string().optional(),
+});
+
+export const SalaAtividadeSchema = z.object({
+	id: z.string(),
+	salaId: z.string(),
+	atividadeId: z.string(),
+	ordem: z.number(),
+	ativo: z.boolean(),
 	criadoEm: z.string().optional(),
 	atualizadoEm: z.string().optional(),
 });
@@ -65,6 +77,7 @@ export const AtividadeSchema = z.object({
 export const SubmissaoSchema = z.object({
 	id: z.string(),
 	atividadeId: z.string(),
+	salaAtividadeId: z.string().optional(),
 	participanteId: z.string(),
 	resposta: RespostaAtividadeSchema,
 	pontuacao: z.number().nullable(),
@@ -73,5 +86,6 @@ export const SubmissaoSchema = z.object({
 });
 
 export type Atividade = z.infer<typeof AtividadeSchema>;
+export type SalaAtividade = z.infer<typeof SalaAtividadeSchema>;
 export type RespostaAtividade = z.infer<typeof RespostaAtividadeSchema>;
 export type Submissao = z.infer<typeof SubmissaoSchema>;

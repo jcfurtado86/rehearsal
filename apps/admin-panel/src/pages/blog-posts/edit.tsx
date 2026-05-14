@@ -1,178 +1,98 @@
 import { useForm } from "@refinedev/react-hook-form";
-import { useNavigate } from "react-router";
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router";
 
 import { EditView } from "@/components/refine-ui/views/edit-view";
-import { Button } from "@/components/ui/button";
+import { REST_API_URL } from "@/providers/constants";
+import axios from "axios";
 import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  getAtividadeIds,
+  SalaForm,
+  toSalaConfiguracaoPayload,
+  toSalaPayload,
+} from "./form";
 
 export const SalaEdit = () => {
   const navigate = useNavigate();
+  const { id } = useParams();
+  const [hydrated, setHydrated] = useState(false);
 
-  const {
-    refineCore: { onFinish },
-    ...form
-  } = useForm({
+  const { ...form } = useForm({
     refineCoreProps: {},
+    defaultValues: {
+      duracaoMinutos: 0,
+      pausada: false,
+      ativo: true,
+      modo: "api",
+      microfonePermitido: true,
+      pontuacaoHabilitada: false,
+      configExtra: "{}",
+      atividadeIds: [],
+    },
   });
 
-  function onSubmit(values: Record<string, unknown>) {
-    onFinish({
-      nome: values.nome,
-      donoId: values.donoId,
-      duracaoMinutos:
-        values.duracaoMinutos === "" || values.duracaoMinutos == null
-          ? null
-          : Number(values.duracaoMinutos),
-      pausada: values.pausada === true || values.pausada === "true",
-      ativo: values.ativo === true || values.ativo === "true",
+  useEffect(() => {
+    if (!id || hydrated) return;
+
+    void Promise.all([
+      axios.get(`${REST_API_URL}/salas/${id}`),
+      axios.get(`${REST_API_URL}/salas/${id}/configuracao`).catch(() => ({ data: null })),
+      axios.get(`${REST_API_URL}/salas/${id}/atividades`),
+    ]).then(([salaResponse, configResponse, atividadesResponse]) => {
+      const sala = salaResponse.data ?? {};
+      const config = configResponse.data ?? {};
+      const atividades = Array.isArray(atividadesResponse.data)
+        ? atividadesResponse.data
+        : [];
+
+      form.reset({
+        nome: sala.nome ?? "",
+        donoId: sala.donoId ?? "",
+        codigoConvite: sala.codigoConvite ?? "",
+        duracaoMinutos: sala.duracaoMinutos ?? 0,
+        pausada: Boolean(sala.pausada),
+        ativo: sala.ativo == null ? true : Boolean(sala.ativo),
+        avatarId: config.avatarId ?? "",
+        promptSistema: config.promptSistema ?? "",
+        imagemFundo: config.imagemFundo ?? "",
+        modo: config.modo ?? "api",
+        microfonePermitido:
+          config.microfonePermitido == null
+            ? true
+            : Boolean(config.microfonePermitido),
+        pontuacaoHabilitada: Boolean(config.pontuacaoHabilitada),
+        configExtra: JSON.stringify(config.configExtra ?? {}, null, 2),
+        atividadeIds: atividades.map((atividade: { id: unknown }) =>
+          String(atividade.id),
+        ),
+      } as any);
+      setHydrated(true);
     });
+  }, [form, hydrated, id]);
+
+  async function onSubmit(values: Record<string, unknown>) {
+    if (!id) return;
+
+    await axios.patch(`${REST_API_URL}/salas/${id}`, toSalaPayload(values));
+    await axios.post(
+      `${REST_API_URL}/salas/${id}/configuracao`,
+      toSalaConfiguracaoPayload(values),
+    );
+    await axios.put(`${REST_API_URL}/salas/${id}/atividades`, {
+      atividadeIds: getAtividadeIds(values),
+    });
+
+    navigate(`/salas/show/${id}`);
   }
 
   return (
     <EditView>
-      <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-          <FormField
-            control={form.control}
-            name="nome"
-            rules={{ required: "Nome é obrigatório" }}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Nome</FormLabel>
-                <FormControl>
-                  <Input
-                    {...field}
-                    value={String(field.value ?? "")}
-                    placeholder="Nome da sala"
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name="donoId"
-            rules={{ required: "Dono é obrigatório" }}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Dono (user id)</FormLabel>
-                <FormControl>
-                  <Input
-                    {...field}
-                    value={String(field.value ?? "")}
-                    placeholder="user-123"
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name="duracaoMinutos"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Duração (min)</FormLabel>
-                <FormControl>
-                  <Input
-                    {...field}
-                    type="number"
-                    min={1}
-                    value={String(field.value ?? "")}
-                    placeholder="30"
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name="pausada"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Pausada</FormLabel>
-                <Select
-                  onValueChange={field.onChange}
-                  value={String(field.value ?? "false")}
-                >
-                  <FormControl>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Selecione" />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    <SelectItem value="true">Sim</SelectItem>
-                    <SelectItem value="false">Não</SelectItem>
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name="ativo"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Ativa</FormLabel>
-                <Select
-                  onValueChange={field.onChange}
-                  value={String(field.value ?? "true")}
-                >
-                  <FormControl>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Selecione" />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    <SelectItem value="true">Sim</SelectItem>
-                    <SelectItem value="false">Não</SelectItem>
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <div className="flex gap-2">
-            <Button
-              type="submit"
-              {...form.saveButtonProps}
-              disabled={form.formState.isSubmitting}
-            >
-              {form.formState.isSubmitting ? "Updating..." : "Update"}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => navigate(-1)}
-            >
-              Cancel
-            </Button>
-          </div>
-        </form>
-      </Form>
+      <SalaForm
+        form={form}
+        onSubmit={onSubmit}
+        submitLabel="Atualizar sala"
+        onCancel={() => navigate(-1)}
+      />
     </EditView>
   );
 };
