@@ -153,7 +153,6 @@ function App() {
                 }
               />
             </Refine>
-            <DevtoolsPanel />
           </DevtoolsProvider>
         </ThemeProvider>
       </RefineKbarProvider>

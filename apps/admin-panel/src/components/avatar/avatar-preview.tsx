@@ -14,6 +14,7 @@ import {
 } from "react";
 import * as THREE from "three";
 import { clone as cloneSkeleton } from "three/examples/jsm/utils/SkeletonUtils.js";
+import { cn } from "@/lib/utils";
 
 const BACKGROUND_DISTANCE = 6;
 
@@ -148,6 +149,7 @@ function PreviewScene({
 interface AvatarPreviewProps {
 	modelUrl: string | null;
 	backgroundUrl: string | null;
+	className?: string;
 }
 
 function AvatarPreviewInner({ modelUrl, backgroundUrl }: AvatarPreviewProps) {
@@ -198,17 +200,34 @@ class PreviewErrorBoundary extends Component<
 	}
 }
 
-export function AvatarPreview({ modelUrl, backgroundUrl }: AvatarPreviewProps) {
+export function AvatarPreview({
+	modelUrl,
+	backgroundUrl,
+	className,
+}: AvatarPreviewProps) {
 	if (!modelUrl && !backgroundUrl) {
 		return (
-			<div className="aspect-[4/3] overflow-hidden rounded-md border bg-muted flex items-center justify-center text-sm text-muted-foreground">
+			<div
+				className={cn(
+					"relative w-full min-w-0 overflow-hidden rounded-md border bg-muted",
+					"aspect-[4/3] min-h-56 sm:min-h-64",
+					"flex items-center justify-center text-sm text-muted-foreground",
+					className,
+				)}
+			>
 				Selecione avatar e background
 			</div>
 		);
 	}
 
 	return (
-		<div className="aspect-[4/3] overflow-hidden rounded-md border bg-muted">
+		<div
+			className={cn(
+				"relative w-full min-w-0 overflow-hidden rounded-md border bg-muted",
+				"aspect-[4/3] min-h-56 sm:min-h-64",
+				className,
+			)}
+		>
 			<PreviewErrorBoundary key={`${modelUrl ?? ""}-${backgroundUrl ?? ""}`}>
 				<AvatarPreviewInner
 					modelUrl={modelUrl}

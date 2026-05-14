@@ -186,90 +186,121 @@ export const AtividadeForm = ({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-        <FormField
-          control={form.control}
-          name="titulo"
-          rules={{ required: "Título é obrigatório" }}
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Título</FormLabel>
-              <FormControl>
-                <Input {...field} value={String(field.value ?? "")} placeholder="Atividade 1" />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="tipo"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Tipo</FormLabel>
-              <Select
-                onValueChange={field.onChange}
-                value={String(field.value ?? "texto_com_pergunta")}
-              >
-                <FormControl>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Selecione o tipo" />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  <SelectItem value="texto_com_pergunta">
-                    {getTipoAtividadeLabel("texto_com_pergunta")}
-                  </SelectItem>
-                  <SelectItem value="multipla_escolha">
-                    {getTipoAtividadeLabel("multipla_escolha")}
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <>
+      <form
+        onSubmit={form.handleSubmit(onSubmit)}
+        className="mx-auto w-full max-w-3xl space-y-8"
+      >
+        <section className="space-y-4">
+          <div>
+            <h2 className="text-lg font-semibold">Dados principais</h2>
+            <p className="text-sm text-muted-foreground">
+              Defina o título e o formato da atividade.
+            </p>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
             <FormField
               control={form.control}
-              name="pergunta"
-              rules={{ required: "Pergunta é obrigatória no modo guiado" }}
+              name="titulo"
+              rules={{ required: "Título é obrigatório" }}
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Pergunta</FormLabel>
+                  <FormLabel>Título</FormLabel>
                   <FormControl>
-                    <Textarea {...field} value={String(field.value ?? "")} rows={4} />
+                    <Input
+                      {...field}
+                      value={String(field.value ?? "")}
+                      placeholder="Atividade 1"
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
 
-            {tipo === "multipla_escolha" ? (
+            <FormField
+              control={form.control}
+              name="tipo"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Tipo</FormLabel>
+                  <Select
+                    onValueChange={field.onChange}
+                    value={String(field.value ?? "texto_com_pergunta")}
+                  >
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Selecione o tipo" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="texto_com_pergunta">
+                        {getTipoAtividadeLabel("texto_com_pergunta")}
+                      </SelectItem>
+                      <SelectItem value="multipla_escolha">
+                        {getTipoAtividadeLabel("multipla_escolha")}
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </div>
+        </section>
+
+        <section className="space-y-4">
+          <div>
+            <h2 className="text-lg font-semibold">Conteúdo</h2>
+            <p className="text-sm text-muted-foreground">
+              Configure a pergunta e, se necessário, as alternativas.
+            </p>
+          </div>
+
+          <FormField
+            control={form.control}
+            name="pergunta"
+            rules={{ required: "Pergunta é obrigatória no modo guiado" }}
+            render={({ field }) => (
               <FormItem>
-                <div className="flex items-center justify-between gap-3">
-                  <FormLabel>Opções</FormLabel>
-                  <Button type="button" variant="outline" size="sm" onClick={addOpcao}>
-                    Adicionar opção
-                  </Button>
-                </div>
-                <div className="space-y-2">
-                  {opcoesDisponiveis.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">
-                      Nenhuma opção ainda. Clique em "Adicionar opção".
-                    </p>
-                  ) : (
-                    opcoesDisponiveis.map((opcao, index) => (
-                      <div
-                        key={opcao.id}
-                        className="flex items-center gap-2 rounded-md border p-2"
-                      >
+                <FormLabel>Pergunta</FormLabel>
+                <FormControl>
+                  <Textarea {...field} value={String(field.value ?? "")} rows={4} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          {tipo === "multipla_escolha" ? (
+            <FormItem>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <FormLabel>Opções</FormLabel>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full sm:w-auto"
+                  onClick={addOpcao}
+                >
+                  Adicionar opção
+                </Button>
+              </div>
+              <div className="space-y-2">
+                {opcoesDisponiveis.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    Nenhuma opção ainda. Clique em "Adicionar opção".
+                  </p>
+                ) : (
+                  opcoesDisponiveis.map((opcao, index) => (
+                    <div
+                      key={opcao.id}
+                      className="flex flex-col gap-3 rounded-md border p-3 sm:flex-row sm:items-center"
+                    >
+                      <div className="flex min-w-0 flex-1 items-start gap-3">
                         <input
                           type="radio"
                           name="opcao-correta-inline"
-                          className="h-4 w-4"
+                          className="mt-2 h-4 w-4 shrink-0 sm:mt-0"
                           checked={String(form.watch("gabaritoOpcaoId") ?? "") === opcao.id}
                           onChange={() =>
                             form.setValue("gabaritoOpcaoId", opcao.id, {
@@ -281,96 +312,114 @@ export const AtividadeForm = ({
                           value={opcao.rotulo}
                           onChange={(e) => updateOpcao(index, e.target.value)}
                           placeholder={`Opção ${index + 1}`}
+                          className="min-w-0"
                         />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => removeOpcao(index)}
-                        >
-                          Remover
-                        </Button>
                       </div>
-                    ))
-                  )}
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Marque o círculo da alternativa correta.
-                </p>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="w-full sm:w-auto"
+                        onClick={() => removeOpcao(index)}
+                      >
+                        Remover
+                      </Button>
+                    </div>
+                  ))
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Marque o círculo da alternativa correta.
+              </p>
+            </FormItem>
+          ) : null}
+        </section>
+
+        <section className="space-y-4">
+          <div>
+            <h2 className="text-lg font-semibold">Avaliação</h2>
+            <p className="text-sm text-muted-foreground">
+              Escolha se a atividade terá ou não gabarito.
+            </p>
+          </div>
+
+          <FormField
+            control={form.control}
+            name="avaliacaoModo"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Avaliação</FormLabel>
+                <Select
+                  onValueChange={field.onChange}
+                  value={String(field.value ?? "sem_gabarito")}
+                >
+                  <FormControl>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Selecione" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    <SelectItem value="sem_gabarito">Sem gabarito</SelectItem>
+                    <SelectItem value="com_gabarito">Com gabarito</SelectItem>
+                  </SelectContent>
+                </Select>
+                <FormMessage />
               </FormItem>
-            ) : null}
+            )}
+          />
 
-            <FormField
-              control={form.control}
-              name="avaliacaoModo"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Avaliação</FormLabel>
-                  <Select
-                    onValueChange={field.onChange}
-                    value={String(field.value ?? "sem_gabarito")}
-                  >
+          {String(form.watch("avaliacaoModo") ?? "sem_gabarito") === "com_gabarito" ? (
+            tipo === "texto_com_pergunta" ? (
+              <FormField
+                control={form.control}
+                name="gabaritoTexto"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Gabarito (texto)</FormLabel>
                     <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Selecione" />
-                      </SelectTrigger>
+                      <Input {...field} value={String(field.value ?? "")} />
                     </FormControl>
-                    <SelectContent>
-                      <SelectItem value="sem_gabarito">Sem gabarito</SelectItem>
-                      <SelectItem value="com_gabarito">Com gabarito</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            ) : (
+              <FormField
+                control={form.control}
+                name="gabaritoOpcaoId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Opção correta</FormLabel>
+                    <FormControl>
+                      <Input
+                        {...field}
+                        value={String(field.value ?? "")}
+                        readOnly
+                        placeholder="Selecione na lista de opções acima"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )
+          ) : null}
+        </section>
 
-            {String(form.watch("avaliacaoModo") ?? "sem_gabarito") === "com_gabarito" ? (
-              tipo === "texto_com_pergunta" ? (
-                <FormField
-                  control={form.control}
-                  name="gabaritoTexto"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Gabarito (texto)</FormLabel>
-                      <FormControl>
-                        <Input {...field} value={String(field.value ?? "")} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              ) : (
-                <FormField
-                  control={form.control}
-                  name="gabaritoOpcaoId"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Opção correta</FormLabel>
-                      <FormControl>
-                        <Input
-                          {...field}
-                          value={String(field.value ?? "")}
-                          readOnly
-                          placeholder="Selecione na lista de opções acima"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              )
-            ) : null}
-          </>
-
-        <div className="flex gap-2">
+        <div className="flex flex-col-reverse gap-2 sm:flex-row">
           <Button
             type="submit"
+            className="w-full sm:w-auto"
             disabled={form.formState.isSubmitting}
           >
             {form.formState.isSubmitting ? "Salvando..." : submitLabel}
           </Button>
-          <Button type="button" variant="outline" onClick={onCancel}>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full sm:w-auto"
+            onClick={onCancel}
+          >
             Cancelar
           </Button>
         </div>

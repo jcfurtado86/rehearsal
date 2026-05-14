@@ -252,8 +252,8 @@ export function SalaForm({
               Avatar, ambiente visual e comportamento da conversa.
             </p>
           </div>
-          <div className="grid gap-4 lg:grid-cols-[1fr_260px]">
-            <div className="space-y-4">
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(280px,340px)]">
+            <div className="min-w-0 space-y-4">
               <FormField
                 control={form.control}
                 name="avatarId"
@@ -333,8 +333,12 @@ export function SalaForm({
                 )}
               />
             </div>
-            <div className="space-y-3">
-              <AvatarPreview modelUrl={modelPreviewUrl} backgroundUrl={backgroundPreviewUrl} />
+            <div className="min-w-0 space-y-3 xl:sticky xl:top-4">
+              <AvatarPreview
+                modelUrl={modelPreviewUrl}
+                backgroundUrl={backgroundPreviewUrl}
+                className="mx-auto w-full max-w-full xl:max-w-[340px]"
+              />
               <SwitchField
                 form={form}
                 name="microfonePermitido"
@@ -369,7 +373,7 @@ export function SalaForm({
                 availableAtividades.map((atividade) => (
                   <div
                     key={atividade.id}
-                    className="flex items-center justify-between gap-3 rounded-md border bg-background p-2"
+                    className="flex flex-col gap-3 rounded-md border bg-background p-2 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">
@@ -402,7 +406,7 @@ export function SalaForm({
                 selectedAtividades.map((atividade, index) => (
                   <div
                     key={atividade.id}
-                    className="flex items-center gap-2 rounded-md border bg-background p-2"
+                    className="flex flex-wrap items-center gap-2 rounded-md border bg-background p-2"
                   >
                     <span className="w-6 shrink-0 text-center text-xs text-muted-foreground">
                       {index + 1}
@@ -446,7 +450,7 @@ export function SalaForm({
           </div>
         </section>
 
-        <div className="flex gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row">
           <Button type="submit" disabled={form.formState.isSubmitting}>
             {form.formState.isSubmitting ? "Salvando..." : submitLabel}
           </Button>
