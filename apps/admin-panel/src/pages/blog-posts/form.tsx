@@ -18,12 +18,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { toBackgroundOptions, type BackgroundOption } from "@/lib/backgrounds";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { ASSETS_URL, REST_API_URL } from "@/providers/constants";
+import { apiClient } from "@/providers/http";
 import { normalizeBackgroundPath } from "@talkora/shared";
-import axios from "axios";
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 import type React from "react";
 
@@ -31,11 +32,6 @@ interface AvatarOption {
   id: string;
   nome: string;
   nomeModelo: string;
-}
-
-interface BackgroundOption {
-  path: string;
-  nome: string;
 }
 
 interface AtividadeOption {
@@ -124,17 +120,15 @@ export function SalaForm({
 
   useEffect(() => {
     void Promise.all([
-      axios.get(`${REST_API_URL}/avatares`),
-      axios.get(`${REST_API_URL}/backgrounds`),
-      axios.get(`${REST_API_URL}/atividades`, {
+      apiClient.get(`${REST_API_URL}/avatares`),
+      apiClient.get(`${REST_API_URL}/backgrounds`),
+      apiClient.get(`${REST_API_URL}/atividades`, {
         params: { _sort: "titulo", _order: "asc" },
       }),
     ])
       .then(([avatarResponse, backgroundResponse, atividadeResponse]) => {
         setAvatares(Array.isArray(avatarResponse.data) ? avatarResponse.data : []);
-        setBackgrounds(
-          Array.isArray(backgroundResponse.data) ? backgroundResponse.data : [],
-        );
+        setBackgrounds(toBackgroundOptions(backgroundResponse.data));
         setAtividades(
           Array.isArray(atividadeResponse.data) ? atividadeResponse.data : [],
         );

@@ -20,38 +20,47 @@ const BACKGROUND_DISTANCE = 6;
 // If your avatar appears backwards, change this to Math.PI
 const AVATAR_Y_ROTATION = 0;
 
+
 function CameraBackground({ url }: { url: string }) {
 	const texture = useTexture(url);
-	const { size } = useThree();
+	const { camera, size } = useThree();
 
 	texture.colorSpace = THREE.SRGBColorSpace;
 
 	const dimensions = useMemo(() => {
-		const canvasAspect = size.width / size.height;
-
 		const image = texture.image as
 			| { width?: number; height?: number }
 			| undefined;
 
+		const canvasAspect = size.width / size.height;
 		const imageAspect =
 			image?.width && image?.height ? image.width / image.height : canvasAspect;
 
-		const height = 2;
-		const width = height * canvasAspect;
+		const perspectiveCamera = camera as THREE.PerspectiveCamera;
+		const fov = THREE.MathUtils.degToRad(perspectiveCamera.fov);
 
-		// Cover behavior, like object-fit: cover
+		const visibleHeight =
+			2 * Math.tan(fov / 2) * BACKGROUND_DISTANCE;
+
+		const visibleWidth = visibleHeight * canvasAspect;
+
+		// Tiny overscan to avoid thin borders, but not enough to crop badly.
+		const overscan = 1.03;
+
+		let width = visibleWidth;
+		let height = visibleHeight;
+
+		// Object-fit: cover, but with correct camera math and minimal crop.
 		if (imageAspect > canvasAspect) {
-			return {
-				width: height * imageAspect,
-				height,
-			};
+			height = visibleHeight * overscan;
+			width = height * imageAspect;
+		} else {
+			width = visibleWidth * overscan;
+			height = width / imageAspect;
 		}
 
-		return {
-			width,
-			height: width / imageAspect,
-		};
-	}, [size.width, size.height, texture.image]);
+		return { width, height };
+	}, [camera, size.width, size.height, texture.image]);
 
 	return (
 		<mesh
@@ -59,7 +68,7 @@ function CameraBackground({ url }: { url: string }) {
 			renderOrder={-1000}
 			frustumCulled={false}
 		>
-			<planeGeometry args={[dimensions.width * BACKGROUND_DISTANCE, dimensions.height * BACKGROUND_DISTANCE]} />
+			<planeGeometry args={[dimensions.width, dimensions.height]} />
 			<meshBasicMaterial
 				map={texture}
 				toneMapped={false}

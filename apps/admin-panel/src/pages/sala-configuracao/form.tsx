@@ -18,19 +18,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { toBackgroundOptions, type BackgroundOption } from "@/lib/backgrounds";
 import { ASSETS_URL, REST_API_URL } from "@/providers/constants";
+import { apiClient } from "@/providers/http";
 import { normalizeBackgroundPath } from "@talkora/shared";
-import axios from "axios";
 
 interface AvatarOption {
   id: string;
   nome: string;
   nomeModelo: string;
-}
-
-interface BackgroundOption {
-  path: string;
-  nome: string;
 }
 
 export const parseJsonObject = (raw: unknown): Record<string, unknown> => {
@@ -83,16 +79,16 @@ export const SalaConfiguracaoForm = ({
   const selectedAvatar = avatares.find((a) => a.id === avatarId);
 
   useEffect(() => {
-    axios
+    apiClient
       .get(`${REST_API_URL}/avatares`)
       .then((r) => setAvatares(Array.isArray(r.data) ? r.data : []))
       .catch(() => setAvatares([]));
   }, []);
 
   useEffect(() => {
-    axios
+    apiClient
       .get(`${REST_API_URL}/backgrounds`)
-      .then((r) => setBackgrounds(Array.isArray(r.data) ? r.data : []))
+      .then((r) => setBackgrounds(toBackgroundOptions(r.data)))
       .catch(() => setBackgrounds([]));
   }, []);
 
