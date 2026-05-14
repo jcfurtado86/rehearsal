@@ -12,7 +12,7 @@ import {
 	Zap,
 } from "lucide-react";
 import { memo, useCallback, useEffect, useId, useRef, useState } from "react";
-import { Link, useParams } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { SessionTimer } from "@/components/chat/session-timer";
@@ -22,9 +22,6 @@ import { useAudioStore } from "@/stores/audio-store";
 import { useChatStore } from "@/stores/chat-store";
 
 export const TopBar = memo(function TopBar() {
-	const params = useParams({ strict: false }) as { sessionId?: string };
-	const sessionId = params.sessionId;
-
 	const isConnected = useAudioStore((s) => s.isConnected);
 	const outputVolume = useAudioStore((s) => s.outputVolume);
 	const setOutputVolume = useAudioStore((s) => s.setOutputVolume);
@@ -33,6 +30,7 @@ export const TopBar = memo(function TopBar() {
 	const isSessionFinished = useChatStore((s) => s.isSessionFinished);
 	const setSalaPaused = useChatStore((s) => s.setSalaPaused);
 	const sessionLoadError = useChatStore((s) => s.sessionLoadError);
+	const sessionId = useChatStore((s) => s.sessionId);
 	const [isUpdatingPause, setIsUpdatingPause] = useState(false);
 	const hasBootError = Boolean(sessionLoadError);
 	const statusLabel = hasBootError

@@ -217,11 +217,39 @@ export async function listParticipantes(
 }
 
 export async function loadSalaBootstrap(actor: Actor, salaId: string) {
-	const [sala, configuracao, atividades] = await Promise.all([
-		getSala(actor, salaId),
-		getSalaConfiguracao(actor, salaId),
-		listSalaAtividades(actor, salaId),
-	]);
+	const [salaResult, configuracaoResult, atividadesResult] =
+		await Promise.allSettled([
+			getSala(actor, salaId),
+			getSalaConfiguracao(actor, salaId),
+			listSalaAtividades(actor, salaId),
+		]);
+
+	const sala = salaResult.status === "fulfilled" ? salaResult.value : null;
+	const configuracao =
+		configuracaoResult.status === "fulfilled"
+			? configuracaoResult.value
+			: null;
+	const atividades =
+		atividadesResult.status === "fulfilled" ? atividadesResult.value : [];
+
+	if (salaResult.status === "rejected") {
+		console.error(
+			"[loadSalaBootstrap] getSala failed:",
+			salaResult.reason,
+		);
+	}
+	if (configuracaoResult.status === "rejected") {
+		console.error(
+			"[loadSalaBootstrap] getSalaConfiguracao failed:",
+			configuracaoResult.reason,
+		);
+	}
+	if (atividadesResult.status === "rejected") {
+		console.error(
+			"[loadSalaBootstrap] listSalaAtividades failed:",
+			atividadesResult.reason,
+		);
+	}
 
 	const participante = sala
 		? await ensureSalaParticipante(actor, salaId)

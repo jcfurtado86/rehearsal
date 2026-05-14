@@ -17,7 +17,13 @@ export default fp<SupportPluginOptions>(async (fastify) => {
         .split(',')
         .map((value) => value.trim())
         .filter(Boolean)
-      const defaults = ['http://localhost:5174', 'http://127.0.0.1:5174', 'http://admin.localhost']
+      const defaults = [
+        'http://localhost:5173',
+        'http://127.0.0.1:5173',
+        'http://localhost:5174',
+        'http://127.0.0.1:5174',
+        'http://admin.localhost'
+      ]
       const allowedOrigins = new Set([...defaults, ...configured])
 
       cb(null, allowedOrigins.has(origin))

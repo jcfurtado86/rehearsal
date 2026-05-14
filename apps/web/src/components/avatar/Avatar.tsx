@@ -165,5 +165,6 @@ export function Avatar({ position = [0, -3.5, 5], scale = 3 }: AvatarProps) {
 
 useGLTF.preload("/models/avatar1.glb");
 useGLTF.preload("/models/avatar2highquality-oc.glb");
+useGLTF.preload("/models/formal-masculino-02.glb");
 useFBX.preload("/animations/Idle.fbx");
 useFBX.preload("/animations/StandingGreeting.fbx");

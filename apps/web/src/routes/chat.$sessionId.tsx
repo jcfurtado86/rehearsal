@@ -1,6 +1,7 @@
 import {
 	createFileRoute,
 	Outlet,
+	useNavigate,
 	useRouterState,
 } from "@tanstack/react-router";
 import { useEffect } from "react";
@@ -28,6 +29,8 @@ export const Route = createFileRoute("/chat/$sessionId")({
 
 function ChatRoute() {
 	const sessionData = Route.useLoaderData();
+	const params = Route.useParams();
+	const navigate = useNavigate();
 	const isAtividadeView = useRouterState({
 		select: (s) => s.location.pathname.endsWith("/atividade"),
 	});
@@ -35,6 +38,15 @@ function ChatRoute() {
 	const hydrateSession = useChatStore((s) => s.hydrateSession);
 	const isAudioPlayerReady = useAudioStore((s) => s.isAudioPlayerReady);
 	const isAudioLocked = useChatStore((s) => s.isAudioLocked);
+
+	useEffect(() => {
+		if (params.sessionId === sessionData.sessionId) return;
+		navigate({
+			to: "/chat/$sessionId",
+			params: { sessionId: sessionData.sessionId },
+			replace: true,
+		});
+	}, [navigate, params.sessionId, sessionData.sessionId]);
 
 	useEffect(() => {
 		const state = useChatStore.getState();

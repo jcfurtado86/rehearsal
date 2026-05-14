@@ -133,16 +133,19 @@ export const useChatStore = create<ChatStore>((set, get) => ({
 		sessionStartedAtMs,
 		concluidoEm,
 	}) => {
+		const isUnlimited = duracaoMinutos == null;
 		const minutes = duracaoMinutos ?? DEFAULT_SESSION_MINUTES;
-		const deadline = sessionStartedAtMs + minutes * 60 * 1000;
+		const deadline = isUnlimited
+			? null
+			: sessionStartedAtMs + minutes * 60 * 1000;
 		const isTimeUp =
 			Boolean(concluidoEm) ||
-			(Number.isFinite(deadline) && Date.now() >= deadline);
+			(deadline != null && Number.isFinite(deadline) && Date.now() >= deadline);
 		set({
 			isSalaPaused: pausada,
 			isSessionTimeUp: isTimeUp,
 			sessionDeadlineMs: deadline,
-			effectiveDuracaoMinutos: minutes,
+			effectiveDuracaoMinutos: isUnlimited ? 0 : minutes,
 		});
 		get().syncInteractionLock();
 	},

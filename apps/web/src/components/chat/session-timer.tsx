@@ -18,8 +18,10 @@ export const SessionTimer = memo(function SessionTimer() {
 	const markSessionTimeUp = useChatStore((s) => s.markSessionTimeUp);
 	const [, setTick] = useState(0);
 
+	const isUnlimited = effectiveMin === 0;
+
 	useEffect(() => {
-		if (deadlineMs == null || isSessionFinished) return;
+		if (isUnlimited || deadlineMs == null || isSessionFinished) return;
 		const id = window.setInterval(() => {
 			setTick((t) => t + 1);
 			if (Date.now() >= deadlineMs) {
@@ -31,7 +33,20 @@ export const SessionTimer = memo(function SessionTimer() {
 			}
 		}, 1000);
 		return () => window.clearInterval(id);
-	}, [deadlineMs, isSessionFinished, markSessionTimeUp, sessionId]);
+	}, [deadlineMs, isSessionFinished, isUnlimited, markSessionTimeUp, sessionId]);
+
+	if (isUnlimited) {
+		return paused ? (
+			<div className="flex items-center gap-2 rounded-full border border-border/40 bg-secondary/50 px-2.5 py-1">
+				<div className="flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5">
+					<Pause className="h-2.5 w-2.5 text-amber-600 dark:text-amber-400" />
+					<span className="font-sans text-[9px] font-medium text-amber-800 dark:text-amber-200">
+						Pausada
+					</span>
+				</div>
+			</div>
+		) : null;
+	}
 
 	if (deadlineMs == null) {
 		return null;

@@ -1,11 +1,10 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, CheckCircle, Home } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
 	CardContent,
-	CardDescription,
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
@@ -35,6 +34,8 @@ function asRecord(value: unknown): Record<string, unknown> {
 
 function AtividadeRoute() {
 	const data = Route.useLoaderData();
+	const params = Route.useParams();
+	const navigate = useNavigate();
 	const atividades = data.bootstrap?.atividades ?? [];
 	const salaNome = data.bootstrap?.sala?.nome ?? "Sala";
 	const participante = data.bootstrap?.participante ?? null;
@@ -45,6 +46,15 @@ function AtividadeRoute() {
 	const [status, setStatus] = useState<Record<string, string>>({});
 	const [isClosed, setIsClosed] = useState(false);
 	const hasRequestedConclusionRef = useRef(Boolean(participante?.concluidoEm));
+
+	useEffect(() => {
+		if (params.sessionId === data.sessionId) return;
+		navigate({
+			to: "/chat/$sessionId/atividade",
+			params: { sessionId: data.sessionId },
+			replace: true,
+		});
+	}, [data.sessionId, navigate, params.sessionId]);
 
 	useEffect(() => {
 		let cancelled = false;

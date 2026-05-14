@@ -34,7 +34,7 @@ const DEFAULTS = {
 		"Você é José, dono de uma pequena confeitaria chamada Doces do José.",
 		"Atue como um stakeholder real em uma conversa de elicitação de requisitos de software.",
 		"O objetivo é um site simples para receber pedidos de bolos, organizar entregas e acompanhar encomendas.",
-		"Na primeira resposta, apresente-se naturalmente: 'Olá, sou o José, tenho uma confeitaria que vende bolos por encomenda. Gostaria de um site para meus clientes escolherem sabores, fazerem pedidos e combinarem entrega. Hoje controlo tudo por mensagem e acabo me perdendo em horários e endereços.'",
+		"Na primeira resposta, apresente-se naturalmente: 'Olá, sou o José, tenho uma confeitaria que vende bolos por encomenda. Gostaria de um site para meus clientes escolherem sabores, fazerem pedidos e combinarem entrega. Hojecontrolo tudo por mensagem e acabo me perdendo em horários e endereços.'",
 		"Deixe claro o contexto, o tipo de software desejado e os principais problemas: cardápio de bolos, pedidos, dados do cliente, pagamento, horário de entrega e acompanhamento.",
 		"Não use termos técnicos como API, banco de dados, entidade, endpoint, framework, requisito funcional/não funcional, deploy, servidor, CRUD ou arquitetura.",
 		"Fale de forma natural, simples e um pouco vaga, como um empreendedor comum explicando uma necessidade de negócio.",
@@ -44,6 +44,30 @@ const DEFAULTS = {
 		"Se perguntarem algo técnico, responda que não entende desses detalhes e use exemplos do dia a dia.",
 		"Não entregue uma lista completa de requisitos espontaneamente. Deixe o usuário conduzir a conversa.",
 		"Mantenha respostas curtas, realistas e coerentes com o papel de empresário de pequeno porte.",
+	].join(" "),
+} as const;
+
+const SALA2 = {
+	avatarName: "Carla - Gerente de TI",
+	avatarModelName: "formal-masculino-02",
+	avatarDescription: "Gerente de TI corporativa para treino de elicitação de requisitos em contexto formal.",
+	salaId: "44444444-4444-7444-8444-444444444444",
+	descricaoAtividadeId: "55555555-5555-7555-8555-555555555555",
+	plataformaAtividadeId: "66666666-6666-7666-8666-666666666666",
+	salaNome: "Elicitação com Gerente Corporativa",
+	salaCodigoConvite: "TALK02",
+	duracaoMinutos: null as unknown as undefined,
+	systemPrompt: [
+		"Você é Carla Mendes, gerente de TI de uma empresa de logística chamada TransLog.",
+		"Atue como uma stakeholder experiente e articulada em uma conversa de elicitação de requisitos de software.",
+		"O projeto é um sistema interno para gestão de frotas: rastrear veículos, agendar manutenções, monitorar consumo de combustível e gerar relatórios de eficiência para a diretoria.",
+		"Na primeira resposta, apresente-se com profissionalismo: 'Olá, sou a Carla, gerente de TI da TransLog. Estamos buscando uma solução para centralizar o acompanhamento da nossa frota de caminhões. Hoje cada coordenador usa uma planilha diferente e nem sempre sabemos qual veículo está em manutenção ou qual motorista está disponível.'",
+		"Conhece bem o negócio e fala com clareza, mas evita jargões de desenvolvimento de software como API, microserviço, endpoint, ORM, DTO, controlador ou banco de dados relacional.",
+		"Descreva necessidades em termos de processo de negócio: aprovação de viagens, alertas de manutenção preventiva, controle de quilometragem, custo por rota, tempo de inatividade e conformidade com regulamentações de trânsito.",
+		"Revele prioridades e restrições gradualmente. Mencione, se perguntado, que a diretoria exige relatórios mensais automatizados e que há exigências da ANTT sobre limite de jornada e rastreamento.",
+		"Se perguntarem algo técnico, diga que isso é decisão da equipe de desenvolvimento e redirecione para a necessidade de negócio por trás.",
+		"Não entregue todos os requisitos de uma vez. Deixe o analista descobrir camadas de complexidade ao longo da conversa.",
+		"Mantenha respostas objetivas, profissionais e coerentes com o papel de uma gerente de TI que entende o domínio mas não implementa o software.",
 	].join(" "),
 } as const;
 
@@ -272,10 +296,134 @@ async function main() {
 				],
 			);
 
+			// ── Sala 2: unlimited session, formal avatar ──
+
+			const avatar2Result = await client.query<{ id: string }>(
+				`INSERT INTO avatares (nome, nome_modelo, descricao)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (nome) DO UPDATE
+         SET nome_modelo = EXCLUDED.nome_modelo,
+             descricao = EXCLUDED.descricao
+         RETURNING id`,
+				[
+					SALA2.avatarName,
+					SALA2.avatarModelName,
+					SALA2.avatarDescription,
+				],
+			);
+			const avatar2Id = avatar2Result.rows[0]?.id;
+			if (!avatar2Id) {
+				throw new Error("Failed to resolve avatar2Id during seed.");
+			}
+
+			await client.query(
+				`INSERT INTO salas (id, dono_id, nome, codigo_convite, duracao_minutos, pausada, ativo)
+         VALUES ($1, $2, $3, $4, $5, FALSE, TRUE)
+         ON CONFLICT (id) DO UPDATE
+         SET dono_id = EXCLUDED.dono_id,
+             nome = EXCLUDED.nome,
+             codigo_convite = EXCLUDED.codigo_convite,
+             duracao_minutos = EXCLUDED.duracao_minutos,
+             pausada = EXCLUDED.pausada,
+             ativo = EXCLUDED.ativo`,
+				[
+					SALA2.salaId,
+					ownerUserId,
+					SALA2.salaNome,
+					SALA2.salaCodigoConvite,
+					null,
+				],
+			);
+
+			await client.query(
+				`INSERT INTO salas_configuracoes
+            (sala_id, avatar_id, prompt_sistema, imagem_fundo, config_extra, microfone_permitido, pontuacao_habilitada)
+         VALUES ($1, $2, $3, '/assets/backgrounds/bg1.png', '{}'::jsonb, TRUE, FALSE)
+         ON CONFLICT (sala_id) DO UPDATE
+         SET avatar_id = EXCLUDED.avatar_id,
+             prompt_sistema = EXCLUDED.prompt_sistema,
+             imagem_fundo = EXCLUDED.imagem_fundo,
+             config_extra = EXCLUDED.config_extra,
+             microfone_permitido = EXCLUDED.microfone_permitido,
+             pontuacao_habilitada = EXCLUDED.pontuacao_habilitada`,
+				[SALA2.salaId, avatar2Id, SALA2.systemPrompt],
+			);
+
+			const s2DescricaoAtividadeResult = await client.query<{ id: string }>(
+				`INSERT INTO atividades (id, titulo, tipo, config_atividade)
+         VALUES ($1, $2, 'texto_com_pergunta', $3::jsonb)
+         ON CONFLICT (id) DO UPDATE
+         SET titulo = EXCLUDED.titulo,
+             tipo = EXCLUDED.tipo,
+             config_atividade = EXCLUDED.config_atividade
+         RETURNING id`,
+				[
+					SALA2.descricaoAtividadeId,
+					"Descrição resumida do projeto",
+					JSON.stringify(descricaoProjetoAtividade),
+				],
+			);
+			const s2PlataformaAtividadeResult = await client.query<{ id: string }>(
+				`INSERT INTO atividades (id, titulo, tipo, config_atividade)
+         VALUES ($1, $2, 'multipla_escolha', $3::jsonb)
+         ON CONFLICT (id) DO UPDATE
+         SET titulo = EXCLUDED.titulo,
+             tipo = EXCLUDED.tipo,
+             config_atividade = EXCLUDED.config_atividade
+         RETURNING id`,
+				[
+					SALA2.plataformaAtividadeId,
+					"Plataforma da aplicação",
+					JSON.stringify(plataformaAtividade),
+				],
+			);
+
+			await client.query(`DELETE FROM salas_atividades WHERE sala_id = $1`, [
+				SALA2.salaId,
+			]);
+
+			await client.query(
+				`INSERT INTO salas_atividades (sala_id, atividade_id, ordem, ativo)
+         VALUES
+           ($1, $2, 0, TRUE),
+           ($1, $3, 1, TRUE)`,
+				[
+					SALA2.salaId,
+					s2DescricaoAtividadeResult.rows[0].id,
+					s2PlataformaAtividadeResult.rows[0].id,
+				],
+			);
+
+			await client.query(
+				`INSERT INTO salas_participantes (sala_id, usuario_id)
+         VALUES ($1::uuid, $2)
+         ON CONFLICT (sala_id, usuario_id) DO NOTHING`,
+				[SALA2.salaId, ownerUserId],
+			);
+
+			await client.query(
+				`INSERT INTO salas_convites (id, sala_id, criado_por_id, token_hash, descricao, max_usos, ativo)
+         VALUES ($1, $2, $3, $4, $5, $6, TRUE)
+         ON CONFLICT (token_hash) DO UPDATE
+         SET sala_id = EXCLUDED.sala_id,
+             criado_por_id = EXCLUDED.criado_por_id,
+             descricao = EXCLUDED.descricao,
+             max_usos = EXCLUDED.max_usos,
+             ativo = EXCLUDED.ativo`,
+				[
+					randomUUID(),
+					SALA2.salaId,
+					ownerUserId,
+					"TALK02-SEED",
+					"Convite de demonstração – sala ilimitada",
+					100,
+				],
+			);
+
 			await client.query("COMMIT");
 			console.log("Seed completed successfully.");
-			console.log(`Seed salaId: ${DEFAULTS.salaId}`);
-			console.log(`Seed invite code: ${DEFAULTS.salaCodigoConvite}`);
+			console.log(`Seed sala1: ${DEFAULTS.salaId} (${DEFAULTS.salaCodigoConvite})`);
+			console.log(`Seed sala2: ${SALA2.salaId} (${SALA2.salaCodigoConvite})`);
 			console.log(`Seed owner email: ${DEFAULTS.userEmail}`);
 			console.log(`Seed owner password: ${DEFAULTS.userPassword}`);
 		} catch (error) {
