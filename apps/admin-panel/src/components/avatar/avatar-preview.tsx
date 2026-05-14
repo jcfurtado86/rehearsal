@@ -1,34 +1,65 @@
-import { useTexture, useGLTF } from "@react-three/drei";
-import { Canvas } from "@react-three/fiber";
-import { Component, Suspense, useMemo, type ReactNode, type ErrorInfo } from "react";
+import {
+	PerspectiveCamera,
+	useGLTF,
+	useTexture,
+} from "@react-three/drei";
+import { Canvas, useThree } from "@react-three/fiber";
+import {
+	Component,
+	Suspense,
+	useLayoutEffect,
+	useMemo,
+	type ErrorInfo,
+	type ReactNode,
+} from "react";
 import * as THREE from "three";
+import { clone as cloneSkeleton } from "three/examples/jsm/utils/SkeletonUtils.js";
 
-const BACKGROUND_Z = -5;
+const BACKGROUND_DISTANCE = 6;
 
-function SimpleAvatar({ url }: { url: string }) {
-	const { scene } = useGLTF(url);
-	const cloned = useMemo(() => scene.clone(true), [scene]);
+// If your avatar appears backwards, change this to Math.PI
+const AVATAR_Y_ROTATION = 0;
 
-	return (
-		<group position={[0, -0.5, 1.5]} scale={1.8} dispose={null}>
-			<primitive object={cloned} />
-		</group>
-	);
-}
-
-function BackgroundPlane({ url }: { url: string }) {
+function CameraBackground({ url }: { url: string }) {
 	const texture = useTexture(url);
+	const { size } = useThree();
+
+	texture.colorSpace = THREE.SRGBColorSpace;
 
 	const dimensions = useMemo(() => {
-		const img = texture.image as { width: number; height: number } | undefined;
-		if (!img) return { width: 20, height: 15 };
-		const aspect = img.width / img.height;
-		return { width: 15 * aspect, height: 15 };
-	}, [texture.image]);
+		const canvasAspect = size.width / size.height;
+
+		const image = texture.image as
+			| { width?: number; height?: number }
+			| undefined;
+
+		const imageAspect =
+			image?.width && image?.height ? image.width / image.height : canvasAspect;
+
+		const height = 2;
+		const width = height * canvasAspect;
+
+		// Cover behavior, like object-fit: cover
+		if (imageAspect > canvasAspect) {
+			return {
+				width: height * imageAspect,
+				height,
+			};
+		}
+
+		return {
+			width,
+			height: width / imageAspect,
+		};
+	}, [size.width, size.height, texture.image]);
 
 	return (
-		<mesh position={[0, 0, BACKGROUND_Z]} renderOrder={-1000}>
-			<planeGeometry args={[dimensions.width, dimensions.height]} />
+		<mesh
+			position={[0, 0, -BACKGROUND_DISTANCE]}
+			renderOrder={-1000}
+			frustumCulled={false}
+		>
+			<planeGeometry args={[dimensions.width * BACKGROUND_DISTANCE, dimensions.height * BACKGROUND_DISTANCE]} />
 			<meshBasicMaterial
 				map={texture}
 				toneMapped={false}
@@ -36,6 +67,53 @@ function BackgroundPlane({ url }: { url: string }) {
 				depthTest={false}
 			/>
 		</mesh>
+	);
+}
+
+function CallCamera({ backgroundUrl }: { backgroundUrl: string | null }) {
+	return (
+		<PerspectiveCamera
+			makeDefault
+			position={[0, 1.45, 2.6]}
+			fov={28}
+			near={0.1}
+			far={100}
+			onUpdate={(camera) => {
+				camera.lookAt(0, 1.35, 0);
+			}}
+		>
+			{backgroundUrl && <CameraBackground url={backgroundUrl} />}
+		</PerspectiveCamera>
+	);
+}
+
+function ReadyPlayerMeAvatar({ url }: { url: string }) {
+	const { scene } = useGLTF(url);
+
+	const clonedScene = useMemo(() => {
+		return cloneSkeleton(scene) as THREE.Group;
+	}, [scene]);
+
+	useLayoutEffect(() => {
+		clonedScene.traverse((object) => {
+			if ((object as THREE.Mesh).isMesh) {
+				object.frustumCulled = false;
+			}
+		});
+
+		// Normalize avatar so feet are on y = 0 and body is centered.
+		const box = new THREE.Box3().setFromObject(clonedScene);
+		const center = box.getCenter(new THREE.Vector3());
+
+		clonedScene.position.x -= center.x;
+		clonedScene.position.z -= center.z;
+		clonedScene.position.y -= box.min.y;
+	}, [clonedScene]);
+
+	return (
+		<group rotation={[0, AVATAR_Y_ROTATION, 0]} dispose={null}>
+			<primitive object={clonedScene} />
+		</group>
 	);
 }
 
@@ -48,10 +126,12 @@ function PreviewScene({
 }) {
 	return (
 		<>
-			<ambientLight intensity={0.6} />
-			<directionalLight position={[5, 5, 5]} intensity={0.8} />
-			{backgroundUrl && <BackgroundPlane url={backgroundUrl} />}
-			{modelUrl && <SimpleAvatar url={modelUrl} />}
+			<CallCamera backgroundUrl={backgroundUrl} />
+
+			<ambientLight intensity={1.2} />
+			<directionalLight position={[2, 4, 5]} intensity={1.5} />
+
+			{modelUrl && <ReadyPlayerMeAvatar url={modelUrl} />}
 		</>
 	);
 }
@@ -64,9 +144,13 @@ interface AvatarPreviewProps {
 function AvatarPreviewInner({ modelUrl, backgroundUrl }: AvatarPreviewProps) {
 	return (
 		<Canvas
-			camera={{ position: [0, 0, 1], fov: 90 }}
 			style={{ width: "100%", height: "100%" }}
-			gl={{ preserveDrawingBuffer: true }}
+			gl={{
+				preserveDrawingBuffer: true,
+				antialias: true,
+				alpha: true,
+			}}
+			dpr={[1, 2]}
 		>
 			<Suspense fallback={null}>
 				<PreviewScene modelUrl={modelUrl} backgroundUrl={backgroundUrl} />
@@ -96,10 +180,11 @@ class PreviewErrorBoundary extends Component<
 		if (this.state.hasError) {
 			return (
 				<div className="flex h-full w-full items-center justify-center text-sm text-muted-foreground">
-					Sem preview disponivel
+					Sem preview disponível
 				</div>
 			);
 		}
+
 		return this.props.children;
 	}
 }
@@ -115,16 +200,11 @@ export function AvatarPreview({ modelUrl, backgroundUrl }: AvatarPreviewProps) {
 
 	return (
 		<div className="aspect-[4/3] overflow-hidden rounded-md border bg-muted">
-			<PreviewErrorBoundary>
-				<Suspense
-					fallback={
-						<div className="flex h-full w-full items-center justify-center text-sm text-muted-foreground">
-							Carregando preview...
-						</div>
-					}
-				>
-					<AvatarPreviewInner modelUrl={modelUrl} backgroundUrl={backgroundUrl} />
-				</Suspense>
+			<PreviewErrorBoundary key={`${modelUrl ?? ""}-${backgroundUrl ?? ""}`}>
+				<AvatarPreviewInner
+					modelUrl={modelUrl}
+					backgroundUrl={backgroundUrl}
+				/>
 			</PreviewErrorBoundary>
 		</div>
 	);
