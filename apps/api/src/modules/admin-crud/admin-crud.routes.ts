@@ -20,12 +20,12 @@ type CrudResourceConfig = {
 const crudBodySchema = z.record(z.string(), z.unknown()).default({})
 
 const BACKGROUNDS = [
-  { path: '/bg1.png', nome: 'Background 1 (Sala)' },
-  { path: '/bg2.png', nome: 'Background 2 (Padrão)' },
-  { path: '/background-1.jpg', nome: 'Background 3' },
-  { path: '/background-2.jpg', nome: 'Background 4' },
-  { path: '/background-3.jpg', nome: 'Background 5' },
-  { path: '/background-4.jpg', nome: 'Background 6' },
+  { path: '/assets/backgrounds/bg1.png', nome: 'Background 1 (Sala)' },
+  { path: '/assets/backgrounds/bg2.png', nome: 'Background 2 (Padrão)' },
+  { path: '/assets/backgrounds/background-1.jpg', nome: 'Background 3' },
+  { path: '/assets/backgrounds/background-2.jpg', nome: 'Background 4' },
+  { path: '/assets/backgrounds/background-3.jpg', nome: 'Background 5' },
+  { path: '/assets/backgrounds/background-4.jpg', nome: 'Background 6' },
 ]
 
 const resources: CrudResourceConfig[] = [

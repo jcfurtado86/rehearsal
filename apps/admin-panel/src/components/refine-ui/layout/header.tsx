@@ -1,129 +1,78 @@
+import { ApiConnectionStatus } from "@/components/refine-ui/layout/api-connection-status";
+import { Breadcrumb } from "@/components/refine-ui/layout/breadcrumb";
 import { ThemeToggle } from "@/components/refine-ui/theme/theme-toggle";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
-import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
+import { SidebarTrigger } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
-import { useRefineOptions } from "@refinedev/core";
+import { useBreadcrumb } from "@refinedev/core";
+import type React from "react";
 
 export const Header = () => {
-  const { isMobile } = useSidebar();
+  const { breadcrumbs } = useBreadcrumb();
 
-  return <>{isMobile ? <MobileHeader /> : <DesktopHeader />}</>;
-};
-
-function DesktopHeader() {
-  const { title } = useRefineOptions();
-
-  return (
-    <header
-      className={cn(
-        "sticky",
-        "top-0",
-        "flex",
-        "h-16",
-        "shrink-0",
-        "items-center",
-        "gap-4",
-        "border-b",
-        "border-border",
-        "bg-sidebar",
-        "pr-3",
-        "justify-end",
-        "z-40"
-      )}
-    >
-      <div className="mr-auto ml-4 flex items-center gap-3">
-        <div className="text-primary">{title.icon}</div>
-        <div className="flex flex-col">
-          <span className="text-sm font-semibold leading-none">{title.text}</span>
-          <span className="text-xs text-muted-foreground">Admin dashboard</span>
-        </div>
-        <Badge variant="secondary" className="ml-2">
-          Talkora
-        </Badge>
-      </div>
-      <Separator orientation="vertical" className="h-6" />
-      <ThemeToggle />
-    </header>
+  const currentPage = formatPageTitle(
+    breadcrumbs.length > 0
+      ? breadcrumbs[breadcrumbs.length - 1]?.label
+      : undefined
   );
-}
-
-function MobileHeader() {
-  const { open, isMobile } = useSidebar();
-
-  const { title } = useRefineOptions();
 
   return (
     <header
       className={cn(
         "sticky",
         "top-0",
+        "z-40",
         "flex",
-        "h-12",
+        "min-h-16",
         "shrink-0",
         "items-center",
         "gap-2",
         "border-b",
         "border-border",
-        "bg-sidebar",
-        "pr-3",
-        "justify-between",
-        "z-40"
+        "bg-background/95",
+        "px-3",
+        "backdrop-blur",
+        "md:px-4"
       )}
     >
-      <SidebarTrigger
-        className={cn("text-muted-foreground", "rotate-180", "ml-1", {
-          "opacity-0": open,
-          "opacity-100": !open || isMobile,
-          "pointer-events-auto": !open || isMobile,
-          "pointer-events-none": open && !isMobile,
-        })}
-      />
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <SidebarTrigger className="size-9 shrink-0 rounded-md border border-border bg-background shadow-xs" />
 
-      <div
-        className={cn(
-          "whitespace-nowrap",
-          "flex",
-          "flex-row",
-          "h-full",
-          "items-center",
-          "justify-start",
-          "gap-2",
-          "transition-discrete",
-          "duration-200",
-          {
-            "pl-3": !open,
-            "pl-5": open,
-          }
-        )}
-      >
-        <div>{title.icon}</div>
-        <h2
-          className={cn(
-            "text-sm",
-            "font-bold",
-            "transition-opacity",
-            "duration-200",
-            {
-              "opacity-0": !open,
-              "opacity-100": open,
-            }
-          )}
-        >
-          {title.text}
-        </h2>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-sm font-semibold leading-tight text-foreground md:text-base">
+            {currentPage}
+          </h1>
+          <div className="mt-0.5 hidden min-w-0 text-xs text-muted-foreground md:block">
+            <Breadcrumb />
+          </div>
+        </div>
       </div>
 
-      <div className="mr-1 flex items-center gap-2">
-        <Badge variant="secondary" className="px-2 py-0 text-[10px]">
-          Talkora
-        </Badge>
-        <ThemeToggle className={cn("h-8", "w-8")} />
+      <div className="flex shrink-0 items-center gap-2">
+        <ApiConnectionStatus compact labelClassName="hidden lg:inline" />
+        <ThemeToggle className="h-9 w-9" />
       </div>
     </header>
+  );
+};
+
+function formatPageTitle(label: React.ReactNode) {
+  if (typeof label !== "string" || label.trim().length === 0) {
+    return "Dashboard";
+  }
+
+  const normalized = label.replace(/[_-]+/g, " ").trim().toLowerCase();
+  const knownLabels: Record<string, string> = {
+    atividades: "Atividades",
+    configuracao: "Configuracao",
+    mensagens: "Mensagens",
+    salas: "Salas",
+    "sala configuracao": "Configuracao da sala",
+  };
+
+  return (
+    knownLabels[normalized] ??
+    normalized.replace(/\b\w/g, (letter) => letter.toUpperCase())
   );
 }
 
 Header.displayName = "Header";
-MobileHeader.displayName = "MobileHeader";
-DesktopHeader.displayName = "DesktopHeader";

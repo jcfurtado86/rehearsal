@@ -9,7 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { REST_API_URL, WEB_APP_URL } from "@/providers/constants";
+import { REST_API_URL } from "@/providers/constants";
 import axios from "axios";
 
 interface AvatarOption {
@@ -34,7 +34,7 @@ export const SalaConfiguracaoShow = () => {
   }, [avatarId]);
 
   const backgroundPreviewUrl = imagemFundo
-    ? `${WEB_APP_URL}${imagemFundo}`
+    ? `${REST_API_URL}${imagemFundo}`
     : null;
 
   return (

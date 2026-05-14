@@ -8,6 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { getTipoAtividadeLabel } from "./tipo-labels";
 
 export const AtividadeShow = () => {
   const { result: record } = useShow({});
@@ -30,7 +31,7 @@ export const AtividadeShow = () => {
             <div>
               <h4 className="text-sm font-medium mb-2">Tipo</h4>
               <p className="text-sm text-muted-foreground">
-                {record?.tipo || "-"}
+                {getTipoAtividadeLabel(record?.tipo)}
               </p>
             </div>
             <div>

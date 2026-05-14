@@ -7,7 +7,8 @@ import { DeleteButton } from "@/components/refine-ui/buttons/delete";
 import { EditButton } from "@/components/refine-ui/buttons/edit";
 import { ShowButton } from "@/components/refine-ui/buttons/show";
 import { DataTable } from "@/components/refine-ui/data-table/data-table";
-import { ListView } from "@/components/refine-ui/views/list-view";
+import { ListView, ListViewHeader } from "@/components/refine-ui/views/list-view";
+import { getTipoAtividadeLabel } from "./tipo-labels";
 
 export const AtividadeList = () => {
   const columns = React.useMemo(() => {
@@ -33,6 +34,7 @@ export const AtividadeList = () => {
         id: "tipo",
         header: "Tipo",
         enableSorting: true,
+        cell: ({ getValue }) => getTipoAtividadeLabel(getValue()),
       }),
       columnHelper.accessor("ordem", {
         id: "ordem",
@@ -74,6 +76,7 @@ export const AtividadeList = () => {
 
   return (
     <ListView>
+      <ListViewHeader />
       <DataTable table={table} />
     </ListView>
   );

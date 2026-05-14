@@ -28,6 +28,7 @@
     "@fastify/env": "^6.0.0",
     "@fastify/postgres": "^6.0.2",
     "@fastify/sensible": "^6.0.0",
+    "@fastify/static": "^9.1.3",
     "@fastify/swagger": "^9.7.0",
     "@talkora/shared": "workspace:*",
     "close-with-grace": "^2.5.0",

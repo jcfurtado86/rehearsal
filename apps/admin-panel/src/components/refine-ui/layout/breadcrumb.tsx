@@ -4,23 +4,19 @@ import {
   Breadcrumb as ShadcnBreadcrumb,
   BreadcrumbItem as ShadcnBreadcrumbItem,
   BreadcrumbList as ShadcnBreadcrumbList,
+  BreadcrumbLink as ShadcnBreadcrumbLink,
   BreadcrumbPage as ShadcnBreadcrumbPage,
   BreadcrumbSeparator as ShadcnBreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import {
-  matchResourceFromRoute,
   useBreadcrumb,
   useLink,
-  useResourceParams,
 } from "@refinedev/core";
-import { Home } from "lucide-react";
 import { Fragment, useMemo } from "react";
 
 export function Breadcrumb() {
   const Link = useLink();
   const { breadcrumbs } = useBreadcrumb();
-  const { resources } = useResourceParams();
-  const rootRouteResource = matchResourceFromRoute("/", resources);
 
   const breadCrumbItems = useMemo(() => {
     const list: {
@@ -31,13 +27,13 @@ export function Breadcrumb() {
 
     list.push({
       key: "breadcrumb-item-home",
-      href: rootRouteResource.matchedRoute ?? "/",
+      href: "/",
       Component: (
-        <Link to={rootRouteResource.matchedRoute ?? "/"}>
-          {rootRouteResource?.resource?.meta?.icon ?? (
-            <Home className="h-4 w-4" />
-          )}
-        </Link>
+        <ShadcnBreadcrumbLink asChild>
+          <Link to="/" className="font-medium">
+            Talkora
+          </Link>
+        </ShadcnBreadcrumbLink>
       ),
     });
 
@@ -45,20 +41,26 @@ export function Breadcrumb() {
       list.push({
         key: `breadcrumb-item-${label}`,
         href: href ?? "",
-        Component: href ? <Link to={href}>{label}</Link> : <span>{label}</span>,
+        Component: href ? (
+          <ShadcnBreadcrumbLink asChild>
+            <Link to={href}>{formatBreadcrumbLabel(label)}</Link>
+          </ShadcnBreadcrumbLink>
+        ) : (
+          <span>{formatBreadcrumbLabel(label)}</span>
+        ),
       });
     }
 
     return list;
-  }, [breadcrumbs, Link, rootRouteResource]);
+  }, [breadcrumbs, Link]);
 
   return (
     <ShadcnBreadcrumb>
-      <ShadcnBreadcrumbList>
+      <ShadcnBreadcrumbList className="flex-nowrap gap-1.5 text-xs">
         {breadCrumbItems.map((item, index) => {
           if (index === breadCrumbItems.length - 1) {
             return (
-              <ShadcnBreadcrumbPage key={item.key}>
+              <ShadcnBreadcrumbPage key={item.key} className="truncate">
                 {item.Component}
               </ShadcnBreadcrumbPage>
             );
@@ -75,6 +77,26 @@ export function Breadcrumb() {
         })}
       </ShadcnBreadcrumbList>
     </ShadcnBreadcrumb>
+  );
+}
+
+function formatBreadcrumbLabel(label: React.ReactNode) {
+  if (typeof label !== "string") {
+    return label;
+  }
+
+  const normalized = label.replace(/[_-]+/g, " ").trim().toLowerCase();
+  const knownLabels: Record<string, string> = {
+    atividades: "Atividades",
+    configuracao: "Configuracao",
+    mensagens: "Mensagens",
+    salas: "Salas",
+    "sala configuracao": "Configuracao da sala",
+  };
+
+  return (
+    knownLabels[normalized] ??
+    normalized.replace(/\b\w/g, (letter) => letter.toUpperCase())
   );
 }
 

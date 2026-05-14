@@ -24,10 +24,6 @@ export const SalaConfiguracaoList = () => {
         header: "Avatar",
         enableSorting: false,
       }),
-      columnHelper.accessor("modo", {
-        id: "modo",
-        header: "Modo",
-      }),
       columnHelper.accessor("criadoEm", {
         id: "criadoEm",
         header: "Criada em",

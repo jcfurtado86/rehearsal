@@ -1,7 +1,9 @@
 import { useForm } from "@refinedev/react-hook-form";
+import { useState } from "react";
 import { useNavigate } from "react-router";
 
 import { CreateView } from "@/components/refine-ui/views/create-view";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -19,19 +21,38 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { REST_API_URL } from "@/providers/constants";
+import axios from "axios";
+import {
+  SalaConfiguracaoForm,
+  toSalaConfiguracaoPayload,
+} from "../sala-configuracao/form";
 
 export const SalaCreate = () => {
   const navigate = useNavigate();
+  const [step, setStep] = useState<1 | 2>(1);
+  const [createdSalaId, setCreatedSalaId] = useState<string | null>(null);
 
   const {
-    refineCore: { onFinish },
-    ...form
+    ...salaForm
   } = useForm({
     refineCoreProps: {},
   });
 
-  function onSubmit(values: Record<string, unknown>) {
-    onFinish({
+  const {
+    ...configForm
+  } = useForm({
+    refineCoreProps: {},
+    defaultValues: {
+      modo: "api",
+      microfonePermitido: "true",
+      pontuacaoHabilitada: "false",
+      configExtra: "{}",
+    },
+  });
+
+  async function onSubmitSala(values: Record<string, unknown>) {
+    const response = await axios.post(`${REST_API_URL}/salas`, {
       nome: values.nome,
       donoId: values.donoId,
       duracaoMinutos:
@@ -41,14 +62,28 @@ export const SalaCreate = () => {
       pausada: values.pausada === "true",
       ativo: values.ativo === "true",
     });
+    const salaId = String(response?.data?.id ?? "");
+    if (!salaId) return;
+    setCreatedSalaId(salaId);
+    setStep(2);
+  }
+
+  async function onSubmitConfiguracao(values: Record<string, unknown>) {
+    if (!createdSalaId) return;
+    await axios.post(
+      `${REST_API_URL}/salas/${createdSalaId}/configuracao`,
+      toSalaConfiguracaoPayload(values),
+    );
+    navigate(`/salas/show/${createdSalaId}`);
   }
 
   return (
     <CreateView>
-      <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+      {step === 1 ? (
+      <Form {...salaForm}>
+        <form onSubmit={salaForm.handleSubmit(onSubmitSala)} className="space-y-8">
           <FormField
-            control={form.control}
+            control={salaForm.control}
             name="nome"
             rules={{ required: "Nome é obrigatório" }}
             render={({ field }) => (
@@ -67,7 +102,7 @@ export const SalaCreate = () => {
           />
 
           <FormField
-            control={form.control}
+            control={salaForm.control}
             name="donoId"
             rules={{ required: "Dono é obrigatório" }}
             render={({ field }) => (
@@ -86,7 +121,7 @@ export const SalaCreate = () => {
           />
 
           <FormField
-            control={form.control}
+            control={salaForm.control}
             name="duracaoMinutos"
             render={({ field }) => (
               <FormItem>
@@ -106,7 +141,7 @@ export const SalaCreate = () => {
           />
 
           <FormField
-            control={form.control}
+            control={salaForm.control}
             name="pausada"
             render={({ field }) => (
               <FormItem>
@@ -131,7 +166,7 @@ export const SalaCreate = () => {
           />
 
           <FormField
-            control={form.control}
+            control={salaForm.control}
             name="ativo"
             render={({ field }) => (
               <FormItem>
@@ -158,10 +193,10 @@ export const SalaCreate = () => {
           <div className="flex gap-2">
             <Button
               type="submit"
-              {...form.saveButtonProps}
-              disabled={form.formState.isSubmitting}
+              {...salaForm.saveButtonProps}
+              disabled={salaForm.formState.isSubmitting}
             >
-              {form.formState.isSubmitting ? "Creating..." : "Create"}
+              {salaForm.formState.isSubmitting ? "Creating..." : "Continuar"}
             </Button>
             <Button
               type="button"
@@ -173,6 +208,22 @@ export const SalaCreate = () => {
           </div>
         </form>
       </Form>
+      ) : (
+        <Card>
+          <CardHeader>
+            <CardTitle>Passo 2: Configuração da Sala</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <SalaConfiguracaoForm
+              form={configForm}
+              onSubmit={onSubmitConfiguracao}
+              submitLabel="Salvar Configuração"
+              cancelLabel="Voltar"
+              onCancel={() => setStep(1)}
+            />
+          </CardContent>
+        </Card>
+      )}
     </CreateView>
   );
 };

@@ -1,7 +1,6 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   Collapsible,
   CollapsibleContent,
@@ -18,7 +17,6 @@ import {
   SidebarContent as ShadcnSidebarContent,
   SidebarHeader as ShadcnSidebarHeader,
   SidebarRail as ShadcnSidebarRail,
-  SidebarTrigger as ShadcnSidebarTrigger,
   useSidebar as useShadcnSidebar,
 } from "@/components/ui/sidebar";
 import { Separator } from "@/components/ui/separator";
@@ -212,8 +210,9 @@ function SidebarItemLink({ item, selectedKey }: MenuItemProps) {
 }
 
 function SidebarHeader() {
+  const Link = useLink();
   const { title } = useRefineOptions();
-  const { open, isMobile } = useShadcnSidebar();
+  const { open } = useShadcnSidebar();
 
   return (
     <ShadcnSidebarHeader
@@ -222,63 +221,36 @@ function SidebarHeader() {
         "h-16",
         "border-b",
         "border-border",
-        "flex-row",
+        "flex",
         "items-center",
-        "justify-between",
+        "justify-center",
         "overflow-hidden"
       )}
     >
-      <div
+      <Link
+        to="/"
         className={cn(
-          "whitespace-nowrap",
-          "flex",
-          "flex-row",
-          "h-full",
-          "items-center",
-          "justify-start",
-          "gap-2",
-          "transition-discrete",
-          "duration-200",
+          "flex h-full w-full items-center gap-2 px-3 transition-colors hover:bg-sidebar-accent",
           {
-            "pl-3": !open,
-            "pl-5": open,
+            "justify-center": !open,
+            "justify-start": open,
           }
         )}
+        aria-label="Go to Talkora home"
       >
-        <div>{title.icon}</div>
-        <h2
+        <span className="text-primary">{title.icon}</span>
+        <span
           className={cn(
-            "text-sm",
-            "font-bold",
-            "transition-opacity",
-            "duration-200",
+            "text-base font-bold tracking-normal text-sidebar-foreground transition-opacity duration-200",
             {
               "opacity-0": !open,
               "opacity-100": open,
             }
           )}
         >
-          {title.text}
-        </h2>
-        <Badge
-          variant="outline"
-          className={cn("ml-1 h-6 border-primary/40 text-[10px] font-semibold", {
-            "opacity-0 pointer-events-none": !open,
-            "opacity-100": open,
-          })}
-        >
           Talkora
-        </Badge>
-      </div>
-
-      <ShadcnSidebarTrigger
-        className={cn("text-muted-foreground", "mr-1.5", {
-          "opacity-0": !open,
-          "opacity-100": open || isMobile,
-          "pointer-events-auto": open || isMobile,
-          "pointer-events-none": !open && !isMobile,
-        })}
-      />
+        </span>
+      </Link>
       <Separator className="absolute bottom-0 left-0 w-full" />
     </ShadcnSidebarHeader>
   );

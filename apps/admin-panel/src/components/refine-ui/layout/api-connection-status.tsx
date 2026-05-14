@@ -12,11 +12,21 @@ type ApiStatus =
   | { state: "online"; message: string }
   | { state: "offline"; message: string };
 
+type ApiConnectionStatusProps = {
+  compact?: boolean;
+  className?: string;
+  labelClassName?: string;
+};
+
 function getHealthUrl() {
   return `${REST_API_URL.replace(/\/$/, "")}/health`;
 }
 
-export function ApiConnectionStatus() {
+export function ApiConnectionStatus({
+  compact = false,
+  className,
+  labelClassName,
+}: ApiConnectionStatusProps) {
   const [status, setStatus] = useState<ApiStatus>({ state: "checking" });
 
   useEffect(() => {
@@ -68,6 +78,33 @@ export function ApiConnectionStatus() {
       window.clearInterval(intervalId);
     };
   }, []);
+
+  if (compact) {
+    if (status.state === "online") {
+      return (
+        <Badge variant="secondary" className={cn("gap-2 px-3 py-1", className)}>
+          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+          <span className={labelClassName}>API online</span>
+        </Badge>
+      );
+    }
+
+    if (status.state === "checking") {
+      return (
+        <Badge variant="secondary" className={cn("gap-2 px-3 py-1", className)}>
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          <span className={labelClassName}>Checking API</span>
+        </Badge>
+      );
+    }
+
+    return (
+      <Badge variant="destructive" className={cn("gap-2 px-3 py-1", className)}>
+        <WifiOff className="h-3.5 w-3.5" />
+        <span className={labelClassName}>API offline</span>
+      </Badge>
+    );
+  }
 
   if (status.state === "online") {
     return (

@@ -37,9 +37,9 @@ export function ThemeToggle({ className }: ThemeToggleProps) {
         "rounded-full",
         "border-sidebar-border",
         "bg-transparent",
-        className,
         "h-10",
-        "w-10"
+        "w-10",
+        className
       )}
     >
       <Sun

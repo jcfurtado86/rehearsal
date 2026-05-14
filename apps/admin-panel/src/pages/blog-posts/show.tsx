@@ -15,6 +15,7 @@ import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { REST_API_URL } from "@/providers/constants";
 import axios from "axios";
+import { getTipoAtividadeLabel } from "../categories/tipo-labels";
 
 interface Participante {
   id: string;
@@ -168,9 +169,7 @@ export const SalaShow = () => {
                           {atv.titulo}
                         </span>
                         <span className="text-xs text-muted-foreground font-normal">
-                          {atv.tipo === "texto_com_pergunta"
-                            ? "Texto"
-                            : "Múltipla"}
+                          {getTipoAtividadeLabel(atv.tipo)}
                         </span>
                       </th>
                     ))}

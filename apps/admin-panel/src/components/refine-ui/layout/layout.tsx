@@ -1,6 +1,5 @@
 "use client";
 
-import { ApiConnectionStatus } from "@/components/refine-ui/layout/api-connection-status";
 import { Header } from "@/components/refine-ui/layout/header";
 import { ThemeProvider } from "@/components/refine-ui/theme/theme-provider";
 import { Card } from "@/components/ui/card";
@@ -33,7 +32,6 @@ export function Layout() {
               "lg:pt-6"
             )}
           >
-            <ApiConnectionStatus />
             <Card className="border-border/60 bg-card/85 px-4 py-5 shadow-sm backdrop-blur md:px-6 md:py-6">
               <Outlet />
             </Card>

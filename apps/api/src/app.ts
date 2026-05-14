@@ -5,6 +5,7 @@ import type { FastifyPluginAsync, FastifyServerOptions } from 'fastify'
 import { jsonSchemaTransform } from 'fastify-type-provider-zod'
 import { EnvOptions } from './plugins/env'
 import FastifyEnv from '@fastify/env'
+import fastifyStatic from '@fastify/static'
 
 export interface AppOptions extends FastifyServerOptions, Partial<AutoloadPluginOptions> {
 
@@ -19,6 +20,10 @@ const app: FastifyPluginAsync<AppOptions> = async (
 ): Promise<void> => {
   // Place here your custom code!
   await fastify.register(FastifyEnv, EnvOptions)
+  await fastify.register(fastifyStatic, {
+    root: join(__dirname, '..', 'public'),
+    prefix: '/assets/'
+  })
 
   // Do not touch the following lines
 
