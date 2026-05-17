@@ -2,11 +2,11 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import type React from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { authClient } from "@/lib/auth-client";
-import { loadParticipatedSalas, type SalaEntry } from "@/server/sala.functions";
+import { loadHomeSalas, type SalaEntry } from "@/server/sala.functions";
 
 export const Route = createFileRoute("/")({
 	loader: async () => {
-		return loadParticipatedSalas({ data: {} });
+		return loadHomeSalas({ data: {} });
 	},
 	component: HomeComponent,
 });
@@ -37,7 +37,7 @@ function HomeComponent() {
 		void (async () => {
 			try {
 				setIsLoadingSalas(true);
-				const result = await loadParticipatedSalas({ data: {} });
+				const result = await loadHomeSalas({ data: {} });
 				if (!active) return;
 				setSalasEntries(result.salas);
 				setSalasError(result.error);
@@ -148,7 +148,7 @@ function HomeComponent() {
 					</div>
 					<div className="relative flex justify-center text-xs uppercase">
 						<span className="bg-card px-2 text-muted-foreground">
-							Suas Salas
+							Salas Disponíveis
 						</span>
 					</div>
 				</div>

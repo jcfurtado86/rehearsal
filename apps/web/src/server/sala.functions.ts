@@ -8,6 +8,53 @@ export interface SalaEntry {
 	concluidoEm: string | null;
 }
 
+function sortSalaEntriesByCreatedAt(a: SalaEntry, b: SalaEntry) {
+	const aCreated = a.sala.criadoEm ? new Date(a.sala.criadoEm).getTime() : 0;
+	const bCreated = b.sala.criadoEm ? new Date(b.sala.criadoEm).getTime() : 0;
+	return bCreated - aCreated;
+}
+
+export const loadHomeSalas = createServerFn({ method: "POST" })
+	.inputValidator((input: Record<string, never> | undefined) => input ?? {})
+	.handler(async () => {
+		try {
+			const actor = await getActor();
+			if (!actor) {
+				return { salas: [], error: null as string | null };
+			}
+
+			const [salas, participacoes] = await Promise.all([
+				listSalas(actor),
+				listParticipantes(actor, { usuarioId: actor.userId }),
+			]);
+
+			const concluidoMap = new Map<string, string | null>();
+			for (const p of participacoes) {
+				const prev = concluidoMap.get(p.salaId);
+				if (prev === null || prev === undefined) {
+					concluidoMap.set(p.salaId, p.concluidoEm ?? null);
+				}
+			}
+
+			const entries = salas
+				.filter((s) => s.ativo || concluidoMap.has(s.id))
+				.map((s) => ({
+					sala: s,
+					concluidoEm: concluidoMap.get(s.id) ?? null,
+				}))
+				.sort(sortSalaEntriesByCreatedAt);
+
+			return { salas: entries, error: null as string | null };
+		} catch (error) {
+			console.error("[loadHomeSalas] Erro:", error);
+			return {
+				salas: [],
+				error:
+					"Não foi possível carregar as salas. Tente novamente mais tarde.",
+			};
+		}
+	});
+
 export const loadParticipatedSalas = createServerFn({ method: "POST" })
 	.inputValidator((input: Record<string, never> | undefined) => input ?? {})
 	.handler(async () => {
@@ -43,15 +90,7 @@ export const loadParticipatedSalas = createServerFn({ method: "POST" })
 					sala: s,
 					concluidoEm: concluidoMap.get(s.id) ?? null,
 				}))
-				.sort((a, b) => {
-					const aCreated = a.sala.criadoEm
-						? new Date(a.sala.criadoEm).getTime()
-						: 0;
-					const bCreated = b.sala.criadoEm
-						? new Date(b.sala.criadoEm).getTime()
-						: 0;
-					return bCreated - aCreated;
-				});
+				.sort(sortSalaEntriesByCreatedAt);
 
 			return { salas: sorted, error: null as string | null };
 		} catch (error) {

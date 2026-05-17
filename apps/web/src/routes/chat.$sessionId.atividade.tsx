@@ -307,7 +307,7 @@ function AtividadeRoute() {
 								<Button asChild size="sm">
 									<Link to="/">
 										<Home className="h-4 w-4 mr-1" />
-										Ir para Suas Salas
+										Ir para Salas Disponíveis
 									</Link>
 								</Button>
 							</div>
