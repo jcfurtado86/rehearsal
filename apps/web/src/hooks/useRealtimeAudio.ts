@@ -42,13 +42,19 @@ export function useRealtimeAudio(sessionId: string, enabled: boolean) {
 				state.setHasUserInteracted();
 			}
 			disposed = true;
-			events.forEach((e) => window.removeEventListener(e, handleInteraction));
+			events.forEach((e) => {
+				window.removeEventListener(e, handleInteraction);
+			});
 		};
 
-		events.forEach((e) => window.addEventListener(e, handleInteraction));
+		events.forEach((e) => {
+			window.addEventListener(e, handleInteraction);
+		});
 		return () => {
 			disposed = true;
-			events.forEach((e) => window.removeEventListener(e, handleInteraction));
+			events.forEach((e) => {
+				window.removeEventListener(e, handleInteraction);
+			});
 		};
 	}, []);
 

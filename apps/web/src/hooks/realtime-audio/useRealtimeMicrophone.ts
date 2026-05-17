@@ -2,6 +2,13 @@ import { useMicVAD } from "@ricky0123/vad-react";
 import { useCallback, useEffect, useRef } from "react";
 import { useAudioStore } from "@/stores/audio-store";
 
+const MICROPHONE_AUDIO_CONSTRAINTS: MediaTrackConstraints = {
+	channelCount: 1,
+	echoCancellation: true,
+	noiseSuppression: true,
+	autoGainControl: true,
+};
+
 interface UseRealtimeMicrophoneOptions {
 	enabled: boolean;
 	isMuted: boolean;
@@ -20,11 +27,14 @@ export function useRealtimeMicrophone({
 	const isClientSpeakingRef = useRef(false);
 	const speechGateUntilRef = useRef(0);
 	const speechGateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-	const vadReadyRef = useRef(false);
 	const vadInputStreamRef = useRef<MediaStream | null>(null);
+	const directMicStreamRef = useRef<MediaStream | null>(null);
+	const directMicStartPromiseRef = useRef<Promise<void> | null>(null);
 	const lastFrameLogAtRef = useRef(0);
 	const isMutedRef = useRef(isMuted);
 	const isInteractionLockedRef = useRef(isInteractionLocked);
+	const isDirectMicFallbackRef = useRef(false);
+	const lifecycleTokenRef = useRef(0);
 	const pauseRef = useRef(vadPauseNoop);
 
 	const applyUserMicGate = useCallback(() => {
@@ -33,8 +43,63 @@ export function useRealtimeMicrophone({
 		const inSpeechWindow =
 			isClientSpeakingRef.current || Date.now() < speechGateUntilRef.current;
 		track.enabled =
-			!isMutedRef.current && !isInteractionLockedRef.current && inSpeechWindow;
+			!isMutedRef.current &&
+			!isInteractionLockedRef.current &&
+			(isDirectMicFallbackRef.current || inSpeechWindow);
 	}, [getOutboundTrack]);
+
+	const attachInputStream = useCallback(
+		(stream: MediaStream) => {
+			useAudioStore.getState().setUserMediaStream(stream);
+			onInputStreamChanged(stream);
+			applyUserMicGate();
+		},
+		[applyUserMicGate, onInputStreamChanged],
+	);
+
+	const detachInputStream = useCallback(
+		(stream: MediaStream | null) => {
+			stopMediaStream(stream);
+			useAudioStore.getState().setUserMediaStream(null);
+			onInputStreamChanged(null);
+			useAudioStore.getState().setUserSpeaking(false);
+			useAudioStore.getState().setMicReady(false);
+		},
+		[onInputStreamChanged],
+	);
+
+	const detachKnownInputStreams = useCallback(() => {
+		const streams = new Set<MediaStream>();
+		if (vadInputStreamRef.current) streams.add(vadInputStreamRef.current);
+		if (directMicStreamRef.current) streams.add(directMicStreamRef.current);
+		for (const stream of streams) {
+			stopMediaStream(stream);
+		}
+		vadInputStreamRef.current = null;
+		directMicStreamRef.current = null;
+		useAudioStore.getState().setUserMediaStream(null);
+		onInputStreamChanged(null);
+		useAudioStore.getState().setUserSpeaking(false);
+		useAudioStore.getState().setMicReady(false);
+	}, [onInputStreamChanged]);
+
+	const requestMicrophoneStream = useCallback(
+		() =>
+			navigator.mediaDevices.getUserMedia({
+				audio: MICROPHONE_AUDIO_CONSTRAINTS,
+			}),
+		[],
+	);
+
+	const requestActiveMicrophoneStream = useCallback(async () => {
+		const startToken = lifecycleTokenRef.current;
+		const stream = await requestMicrophoneStream();
+		if (startToken !== lifecycleTokenRef.current) {
+			stopMediaStream(stream);
+			throw new Error("Inicialização do microfone cancelada");
+		}
+		return stream;
+	}, [requestMicrophoneStream]);
 
 	const resetSpeechState = useCallback(() => {
 		isClientSpeakingRef.current = false;
@@ -45,6 +110,72 @@ export function useRealtimeMicrophone({
 			speechGateTimerRef.current = null;
 		}
 	}, []);
+
+	const startDirectMicrophoneFallback = useCallback(
+		async (reason: unknown) => {
+			if (directMicStartPromiseRef.current) {
+				await directMicStartPromiseRef.current;
+				return;
+			}
+
+			const startToken = lifecycleTokenRef.current;
+			const startPromise = (async () => {
+				console.warn(
+					"[Audio] VAD indisponível; usando microfone direto como fallback:",
+					reason,
+				);
+				isDirectMicFallbackRef.current = true;
+				resetSpeechState();
+
+				let stream = vadInputStreamRef.current;
+				if (!stream || stream.getAudioTracks().length === 0) {
+					stream = await requestActiveMicrophoneStream();
+				}
+
+				if (startToken !== lifecycleTokenRef.current) {
+					stopMediaStream(stream);
+					return;
+				}
+
+				directMicStreamRef.current = stream;
+
+				attachInputStream(stream);
+				useAudioStore.getState().setMicReady(true);
+				useAudioStore.getState().setAudioInitError(null);
+				applyUserMicGate();
+			})();
+
+			directMicStartPromiseRef.current = startPromise;
+			try {
+				await startPromise;
+			} catch (err) {
+				if (startToken !== lifecycleTokenRef.current) return;
+				isDirectMicFallbackRef.current = false;
+				if (err instanceof DOMException && err.name === "NotAllowedError") {
+					useAudioStore
+						.getState()
+						.setAudioInitError(
+							"Microfone bloqueado. Permita o acesso e toque na tela para tentar novamente.",
+						);
+				} else {
+					useAudioStore
+						.getState()
+						.setAudioInitError(
+							err instanceof Error ? err.message : "Erro ao iniciar microfone",
+						);
+				}
+				useAudioStore.getState().setMicReady(false);
+			} finally {
+				directMicStartPromiseRef.current = null;
+			}
+		},
+		[
+			applyUserMicGate,
+			attachInputStream,
+			requestActiveMicrophoneStream,
+			resetSpeechState,
+		],
+	);
 
 	const hasUserInteracted = useAudioStore((s) => s.hasUserInteracted);
 
@@ -60,41 +191,19 @@ export function useRealtimeMicrophone({
 		preSpeechPadMs: 500,
 		minSpeechMs: 250,
 		getStream: async () => {
-			const stream = await navigator.mediaDevices.getUserMedia({
-				audio: {
-					channelCount: 1,
-					echoCancellation: true,
-					noiseSuppression: true,
-					autoGainControl: true,
-				},
-			});
+			const stream = await requestActiveMicrophoneStream();
 			vadInputStreamRef.current = stream;
-			useAudioStore.getState().setUserMediaStream(stream);
-			onInputStreamChanged(stream);
-			applyUserMicGate();
+			attachInputStream(stream);
 			return stream;
 		},
 		pauseStream: async (stream) => {
-			for (const t of stream.getTracks()) t.stop();
+			detachInputStream(stream);
 			vadInputStreamRef.current = null;
-			useAudioStore.getState().setUserMediaStream(null);
-			onInputStreamChanged(null);
-			useAudioStore.getState().setUserSpeaking(false);
-			useAudioStore.getState().setMicReady(false);
 		},
 		resumeStream: async () => {
-			const stream = await navigator.mediaDevices.getUserMedia({
-				audio: {
-					channelCount: 1,
-					echoCancellation: true,
-					noiseSuppression: true,
-					autoGainControl: true,
-				},
-			});
+			const stream = await requestActiveMicrophoneStream();
 			vadInputStreamRef.current = stream;
-			useAudioStore.getState().setUserMediaStream(stream);
-			onInputStreamChanged(stream);
-			applyUserMicGate();
+			attachInputStream(stream);
 			useAudioStore.getState().setMicReady(true);
 			return stream;
 		},
@@ -158,12 +267,14 @@ export function useRealtimeMicrophone({
 
 	useEffect(() => {
 		if (!enabled) {
+			lifecycleTokenRef.current += 1;
 			if (vad.listening) {
 				void vad.pause().catch((err) => {
 					console.warn("[VAD] pause() failed while disabling:", err);
 				});
 			}
-			vadReadyRef.current = false;
+			detachKnownInputStreams();
+			isDirectMicFallbackRef.current = false;
 			resetSpeechState();
 			useAudioStore.getState().setMicReady(false);
 			applyUserMicGate();
@@ -182,32 +293,32 @@ export function useRealtimeMicrophone({
 
 		if (vad.errored) {
 			console.warn("[VAD] erro ao carregar:", vad.errored);
-			vadReadyRef.current = false;
-			useAudioStore.getState().setMicReady(false);
+			void startDirectMicrophoneFallback(vad.errored);
 			return;
 		}
 
 		if (vad.listening) {
-			vadReadyRef.current = true;
+			isDirectMicFallbackRef.current = false;
 			useAudioStore.getState().setMicReady(true);
 			useAudioStore.getState().setAudioInitError(null);
 			applyUserMicGate();
 			return;
 		}
 
+		const startToken = lifecycleTokenRef.current;
 		void vad
 			.start()
 			.then(() => {
-				vadReadyRef.current = true;
+				if (startToken !== lifecycleTokenRef.current) return;
+				isDirectMicFallbackRef.current = false;
 				console.log("[VAD] start() ok");
 				useAudioStore.getState().setMicReady(true);
 				useAudioStore.getState().setAudioInitError(null);
 				applyUserMicGate();
 			})
 			.catch((err) => {
+				if (startToken !== lifecycleTokenRef.current) return;
 				console.warn("[Audio] VAD client-side indisponível:", err);
-				vadReadyRef.current = false;
-				useAudioStore.getState().setMicReady(false);
 				if (err instanceof DOMException && err.name === "NotAllowedError") {
 					useAudioStore
 						.getState()
@@ -215,11 +326,7 @@ export function useRealtimeMicrophone({
 							"Microfone bloqueado. Permita o acesso e toque na tela para tentar novamente.",
 						);
 				} else {
-					useAudioStore
-						.getState()
-						.setAudioInitError(
-							err instanceof Error ? err.message : "Erro ao iniciar microfone",
-						);
+					void startDirectMicrophoneFallback(err);
 				}
 			});
 	}, [
@@ -231,7 +338,9 @@ export function useRealtimeMicrophone({
 		vad.start,
 		vad.pause,
 		applyUserMicGate,
+		detachKnownInputStreams,
 		resetSpeechState,
+		startDirectMicrophoneFallback,
 	]);
 
 	useEffect(() => {
@@ -245,16 +354,18 @@ export function useRealtimeMicrophone({
 
 	useEffect(() => {
 		return () => {
+			lifecycleTokenRef.current += 1;
 			void pauseRef.current().catch((err) => {
 				console.warn("[VAD] pause() cleanup failed:", err);
 			});
 			console.log("[VAD] pause() cleanup");
-			vadReadyRef.current = false;
+			detachKnownInputStreams();
+			isDirectMicFallbackRef.current = false;
 			resetSpeechState();
 			useAudioStore.getState().setMicReady(false);
 			onInputStreamChanged(null);
 		};
-	}, [resetSpeechState, onInputStreamChanged]);
+	}, [detachKnownInputStreams, resetSpeechState, onInputStreamChanged]);
 
 	return {
 		applyUserMicGate,
@@ -263,3 +374,10 @@ export function useRealtimeMicrophone({
 }
 
 async function vadPauseNoop() {}
+
+function stopMediaStream(stream: MediaStream | null) {
+	if (!stream) return;
+	for (const track of stream.getTracks()) {
+		track.stop();
+	}
+}
