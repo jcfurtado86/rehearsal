@@ -71,6 +71,24 @@ export async function updateParticipanteConcluidoEm(
   return result.rows[0]
 }
 
+export async function updateParticipantePontuacaoFinal(
+  fastify: FastifyInstance,
+  participanteId: string
+): Promise<DbRow> {
+  const result = await fastify.pg.query<DbRow>(
+    `UPDATE salas_participantes
+     SET pontuacao_final = (
+       SELECT COALESCE(SUM(pontuacao), 0)
+       FROM atividades_submissoes
+       WHERE participante_id::text = $1
+     )
+     WHERE id::text = $1
+     RETURNING id, sala_id, usuario_id, pontuacao_final, entrou_em, concluido_em, atualizado_em`,
+    [participanteId]
+  )
+  return result.rows[0]
+}
+
 export async function selectConfigBySalaId(fastify: FastifyInstance, salaId: string): Promise<DbRow | null> {
   const result = await fastify.pg.query<DbRow>('SELECT * FROM salas_configuracoes WHERE sala_id::text = $1', [salaId])
   if (result.rows.length === 0) return null

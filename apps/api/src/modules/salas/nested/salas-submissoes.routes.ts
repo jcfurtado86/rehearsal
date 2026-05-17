@@ -7,6 +7,7 @@ import { submissaoFieldMap } from '../../submissoes/submissoes.mappers'
 import { submissaoCreateBodySchema } from '../../submissoes/submissoes.schemas'
 import { validateResposta } from '../../submissoes/submissoes.service'
 import * as subRepo from '../../submissoes/submissoes.repository'
+import * as salasRepo from '../salas.repository'
 import * as salasService from '../salas.service'
 
 const salasSubmissoesRoutes: FastifyPluginAsyncZod = async (fastify) => {
@@ -41,7 +42,11 @@ const salasSubmissoesRoutes: FastifyPluginAsyncZod = async (fastify) => {
 
       const respostaNorm = validateResposta(atividade.tipo, atividade.config_atividade, resposta)
       const avaliacao = getAvaliacao(atividade.config_atividade)
-      const { pontuacao, feedback } = evaluateResposta(avaliacao, respostaNorm)
+      const avaliacaoResult = evaluateResposta(avaliacao, respostaNorm)
+      const config = await salasRepo.selectConfigBySalaId(fastify, salaId)
+      const pontuacaoHabilitada = config?.pontuacao_habilitada === true
+      const pontuacao = pontuacaoHabilitada ? (avaliacaoResult.pontuacao ?? 1) : null
+      const feedback = avaliacaoResult.feedback
 
       const row = await subRepo.upsertSubmissao(fastify, {
         salaAtividadeId: String(atividade.sala_atividade_id),
@@ -50,6 +55,10 @@ const salasSubmissoesRoutes: FastifyPluginAsyncZod = async (fastify) => {
         pontuacao,
         feedbackJson: feedback == null ? null : JSON.stringify(feedback)
       })
+
+      if (pontuacaoHabilitada) {
+        await salasRepo.updateParticipantePontuacaoFinal(fastify, String(participante.id))
+      }
 
       return reply.code(201).send(toApiRow(row, submissaoFieldMap))
     }

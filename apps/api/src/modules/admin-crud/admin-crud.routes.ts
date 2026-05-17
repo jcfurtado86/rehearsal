@@ -40,6 +40,12 @@ const crudBodySchema = z.record(z.string(), z.unknown()).default({})
 const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif'])
 const MODEL_EXTENSIONS = new Set(['.glb', '.gltf'])
 
+function toSalaReviewRole(papel: unknown): 'user' | 'assistant' | 'system' {
+  if (papel === 'usuario') return 'user'
+  if (papel === 'assistente') return 'assistant'
+  return 'system'
+}
+
 function scanPublicDir(subpath: string, extensions: Set<string>): { path: string; nome: string }[] {
   const dir = join(__dirname, '..', '..', '..', 'public', subpath)
   if (!existsSync(dir)) return []
@@ -172,6 +178,183 @@ const adminCrudRoutes: FastifyPluginAsyncZod = async (fastify) => {
   fastify.get('/models', async () => {
     return scanPublicDir('models', MODEL_EXTENSIONS)
   })
+
+  fastify.get(
+    '/salas/:id/review',
+    { schema: { params: idParamSchema } },
+    async (request) => {
+      const { id } = request.params
+
+      const salaResult = await fastify.pg.query<DbRow>(
+        `SELECT * FROM salas WHERE id::text = $1`,
+        [id]
+      )
+      if (salaResult.rows.length === 0) httpError(404, 'salas not found')
+
+      const configResult = await fastify.pg.query<DbRow>(
+        `SELECT * FROM salas_configuracoes WHERE sala_id::text = $1`,
+        [id]
+      )
+
+      const atividadesResult = await fastify.pg.query<DbRow>(
+        `SELECT
+           sa.id::text AS sala_atividade_id,
+           sa.ordem,
+           sa.ativo,
+           a.id::text AS atividade_id,
+           a.titulo,
+           a.tipo,
+           a.config_atividade
+         FROM salas_atividades sa
+         JOIN atividades a ON a.id = sa.atividade_id
+         WHERE sa.sala_id::text = $1
+         ORDER BY sa.ordem ASC, sa.criado_em ASC`,
+        [id]
+      )
+
+      const participantesResult = await fastify.pg.query<DbRow>(
+        `SELECT
+           sp.id::text AS id,
+           sp.sala_id::text AS sala_id,
+           sp.usuario_id,
+           sp.pontuacao_final,
+           sp.entrou_em,
+           sp.concluido_em,
+           sp.atualizado_em,
+           u.name AS usuario_nome,
+           u.email AS usuario_email
+         FROM salas_participantes sp
+         LEFT JOIN "user" u ON u.id = sp.usuario_id
+         WHERE sp.sala_id::text = $1
+         ORDER BY sp.entrou_em ASC`,
+        [id]
+      )
+
+      const submissoesResult = await fastify.pg.query<DbRow>(
+        `SELECT
+           s.id::text AS id,
+           s.sala_atividade_id::text AS sala_atividade_id,
+           sa.atividade_id::text AS atividade_id,
+           s.participante_id::text AS participante_id,
+           s.resposta,
+           s.pontuacao,
+           s.feedback,
+           s.submetido_em
+         FROM atividades_submissoes s
+         JOIN salas_atividades sa ON sa.id = s.sala_atividade_id
+         WHERE sa.sala_id::text = $1
+         ORDER BY sa.ordem ASC, s.submetido_em ASC`,
+        [id]
+      )
+
+      const mensagensResult = await fastify.pg.query<DbRow>(
+        `SELECT
+           m.id::text AS id,
+           m.sala_id::text AS sala_id,
+           m.usuario_id,
+           m.avatar_id::text AS avatar_id,
+           m.papel,
+           m.conteudo,
+           m.criado_em,
+           u.name AS usuario_nome,
+           u.email AS usuario_email
+         FROM mensagens_chat m
+         LEFT JOIN "user" u ON u.id = m.usuario_id
+         WHERE m.sala_id::text = $1
+         ORDER BY m.criado_em ASC, m.id ASC`,
+        [id]
+      )
+
+      const participantes = participantesResult.rows.map((row) => ({
+        id: String(row.id),
+        salaId: String(row.sala_id),
+        usuarioId: String(row.usuario_id),
+        usuarioNome: row.usuario_nome == null ? null : String(row.usuario_nome),
+        usuarioEmail: row.usuario_email == null ? null : String(row.usuario_email),
+        pontuacaoFinal: row.pontuacao_final == null ? null : Number(row.pontuacao_final),
+        entrouEm: String(row.entrou_em),
+        concluidoEm: row.concluido_em == null ? null : String(row.concluido_em),
+        atualizadoEm: row.atualizado_em == null ? null : String(row.atualizado_em)
+      }))
+
+      const participantByUserId = new Map(participantes.map((p) => [p.usuarioId, p]))
+      const transcriptByParticipanteId = new Map<string, DbRow[]>()
+      for (const participante of participantes) transcriptByParticipanteId.set(participante.id, [])
+
+      let activeParticipanteId: string | null = null
+      for (const mensagem of mensagensResult.rows) {
+        const userId = mensagem.usuario_id == null ? null : String(mensagem.usuario_id)
+        const role = toSalaReviewRole(mensagem.papel)
+        if (role === 'user' && userId) {
+          activeParticipanteId = participantByUserId.get(userId)?.id ?? null
+        }
+        if (activeParticipanteId) {
+          transcriptByParticipanteId.get(activeParticipanteId)?.push(mensagem)
+        }
+      }
+
+      const submissoesByParticipanteId = new Map<string, DbRow[]>()
+      for (const submissao of submissoesResult.rows) {
+        const participanteId = String(submissao.participante_id)
+        const current = submissoesByParticipanteId.get(participanteId) ?? []
+        current.push(submissao)
+        submissoesByParticipanteId.set(participanteId, current)
+      }
+
+      return {
+        sala: toApiRow(salaResult.rows[0], {
+          donoId: 'dono_id',
+          codigoConvite: 'codigo_convite',
+          duracaoMinutos: 'duracao_minutos'
+        }),
+        config: configResult.rows[0] ? toApiRow(configResult.rows[0], salaConfiguracaoApiFieldMap) : null,
+        atividades: atividadesResult.rows.map((row) => ({
+          id: String(row.atividade_id),
+          salaAtividadeId: String(row.sala_atividade_id),
+          titulo: String(row.titulo),
+          tipo: String(row.tipo),
+          ordem: Number(row.ordem ?? 0),
+          ativo: row.ativo === true,
+          configAtividade: row.config_atividade
+        })),
+        participantes: participantes.map((participante) => ({
+          ...participante,
+          submissoes: (submissoesByParticipanteId.get(participante.id) ?? []).map((row) => ({
+            id: String(row.id),
+            salaAtividadeId: String(row.sala_atividade_id),
+            atividadeId: String(row.atividade_id),
+            participanteId: String(row.participante_id),
+            resposta: row.resposta,
+            pontuacao: row.pontuacao == null ? null : Number(row.pontuacao),
+            feedback: row.feedback ?? null,
+            submetidoEm: row.submetido_em == null ? null : String(row.submetido_em)
+          })),
+          mensagens: (transcriptByParticipanteId.get(participante.id) ?? []).map((row) => ({
+            id: String(row.id),
+            salaId: String(row.sala_id),
+            role: toSalaReviewRole(row.papel),
+            content: String(row.conteudo ?? ''),
+            createdAt: String(row.criado_em),
+            userId: row.usuario_id == null ? null : String(row.usuario_id),
+            avatarId: row.avatar_id == null ? null : String(row.avatar_id),
+            usuarioNome: row.usuario_nome == null ? null : String(row.usuario_nome),
+            usuarioEmail: row.usuario_email == null ? null : String(row.usuario_email)
+          }))
+        })),
+        mensagens: mensagensResult.rows.map((row) => ({
+          id: String(row.id),
+          salaId: String(row.sala_id),
+          role: toSalaReviewRole(row.papel),
+          content: String(row.conteudo ?? ''),
+          createdAt: String(row.criado_em),
+          userId: row.usuario_id == null ? null : String(row.usuario_id),
+          avatarId: row.avatar_id == null ? null : String(row.avatar_id),
+          usuarioNome: row.usuario_nome == null ? null : String(row.usuario_nome),
+          usuarioEmail: row.usuario_email == null ? null : String(row.usuario_email)
+        }))
+      }
+    }
+  )
 
   for (const config of resources) {
     const { resource, table, idColumn = 'id', fieldMap, sortableColumns, defaultSortColumn, readOnly = false } = config
