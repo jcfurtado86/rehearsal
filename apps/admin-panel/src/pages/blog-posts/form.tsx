@@ -28,6 +28,13 @@ import { normalizeBackgroundPath } from "@talkora/shared";
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 import type React from "react";
 
+interface UserOption {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+}
+
 interface AvatarOption {
   id: string;
   nome: string;
@@ -61,8 +68,8 @@ export const toSalaPayload = (values: Record<string, unknown>) => {
   const duration = Number(values.duracaoMinutos ?? 0);
 
   return {
-    nome: values.nome,
     donoId: values.donoId,
+    nome: values.nome,
     codigoConvite:
       values.codigoConvite === "" || values.codigoConvite == null
         ? null
@@ -101,6 +108,7 @@ export function SalaForm({
   const [avatares, setAvatares] = useState<AvatarOption[]>([]);
   const [backgrounds, setBackgrounds] = useState<BackgroundOption[]>([]);
   const [atividades, setAtividades] = useState<AtividadeOption[]>([]);
+  const [usuarios, setUsuarios] = useState<UserOption[]>([]);
 
   const watchedAtividadeIds = form.watch("atividadeIds");
   const atividadeIds = useMemo(
@@ -109,6 +117,7 @@ export function SalaForm({
   );
   const imagemFundo = String(form.watch("imagemFundo") ?? "");
   const avatarId = String(form.watch("avatarId") ?? "");
+  const donoId = String(form.watch("donoId") ?? "");
 
   const selectedAvatar = avatares.find((avatar) => avatar.id === avatarId);
   const selectedAtividades = atividadeIds
@@ -125,18 +134,35 @@ export function SalaForm({
       apiClient.get(`${REST_API_URL}/atividades`, {
         params: { _sort: "titulo", _order: "asc" },
       }),
+      apiClient.get(`${REST_API_URL}/usuarios`, {
+        params: { _sort: "name", _order: "asc" },
+      }),
     ])
-      .then(([avatarResponse, backgroundResponse, atividadeResponse]) => {
+      .then(([avatarResponse, backgroundResponse, atividadeResponse, usuarioResponse]) => {
         setAvatares(Array.isArray(avatarResponse.data) ? avatarResponse.data : []);
         setBackgrounds(toBackgroundOptions(backgroundResponse.data));
         setAtividades(
           Array.isArray(atividadeResponse.data) ? atividadeResponse.data : [],
         );
+        const fetchedUsuarios = Array.isArray(usuarioResponse.data)
+          ? usuarioResponse.data.map((u: Record<string, unknown>) => ({
+              id: String(u.id ?? ""),
+              name: String(u.name ?? ""),
+              email: String(u.email ?? ""),
+              role: String(u.role ?? "user"),
+            }))
+          : [];
+        setUsuarios(fetchedUsuarios);
+        if (!donoId && fetchedUsuarios.length > 0) {
+          const adminUser = fetchedUsuarios.find((u) => u.role === "admin") ?? fetchedUsuarios[0];
+          form.setValue("donoId", adminUser.id, { shouldDirty: false });
+        }
       })
       .catch(() => {
         setAvatares([]);
         setBackgrounds([]);
         setAtividades([]);
+        setUsuarios([]);
       });
   }, []);
 
@@ -186,10 +212,21 @@ export function SalaForm({
               rules={{ required: "Dono e obrigatorio" }}
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Dono (user id)</FormLabel>
-                  <FormControl>
-                    <Input {...field} value={String(field.value ?? "")} />
-                  </FormControl>
+                  <FormLabel>Dono</FormLabel>
+                  <Select onValueChange={field.onChange} value={String(field.value ?? "")}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Selecione o dono da sala" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {usuarios.map((usuario) => (
+                        <SelectItem key={usuario.id} value={usuario.id}>
+                          {usuario.name} ({usuario.email}){usuario.role === "admin" ? " ★" : ""}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   <FormMessage />
                 </FormItem>
               )}

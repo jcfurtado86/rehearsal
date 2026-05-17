@@ -37,11 +37,12 @@ export function Avatar({ position = [0, -3.5, 5], scale = 3 }: AvatarProps) {
 		if (greetingClip) greetingClip.name = "StandingGreeting";
 		if (idleClip) idleClip.name = "Idle";
 
-		return [greetingClip, idleClip].filter(
-			(clip): clip is THREE.AnimationClip => Boolean(clip),
-		);
+		return [greetingClip, idleClip].filter(Boolean) as THREE.AnimationClip[];
 	}, [standingGreetingRaw, idleRaw]);
-	const { actions } = useAnimations(clips, animationRootRef);
+	const { actions } = useAnimations(
+		clips as unknown as Parameters<typeof useAnimations>[0],
+		animationRootRef as unknown as Parameters<typeof useAnimations>[1],
+	);
 
 	useEffect(() => {
 		return () => {

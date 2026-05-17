@@ -1,14 +1,28 @@
+import type { FastifyInstance } from 'fastify'
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { readdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { httpError } from '../../shared/http/http-error'
 import type { DbRow, FieldMap } from '../../shared/db/mapper'
-import { quoteColumn, toApiRow, toDbPayload } from '../../shared/db/mapper'
+import { quoteColumn, quoteTable, toApiRow, toDbPayload } from '../../shared/db/mapper'
 import { normalizeIdsFromQuery, parseRefineListPagination } from '../../shared/http/pagination'
 import { salaConfiguracaoApiFieldMap } from '../../shared/domain/sala-configuracao'
 import { submissaoFieldMap } from '../submissoes/submissoes.mappers'
 import { idParamSchema, listQuerySchema } from '../http-common.schemas'
+
+const SEED_ADMIN_EMAIL = 'admin@talkora.local'
+
+async function resolveAdminUserId(fastify: FastifyInstance): Promise<string> {
+  const result = await fastify.pg.query<{ id: string }>(
+    `SELECT id::text AS id FROM "user" WHERE email = $1 LIMIT 1`,
+    [SEED_ADMIN_EMAIL]
+  )
+  if (result.rows.length === 0) throw new Error(`Seed admin user (${SEED_ADMIN_EMAIL}) not found`)
+  return result.rows[0].id
+}
+
+type CreateDefaultResolver = (fastify: FastifyInstance) => Promise<unknown>
 
 type CrudResourceConfig = {
   resource: string
@@ -17,6 +31,8 @@ type CrudResourceConfig = {
   fieldMap: FieldMap
   sortableColumns: string[]
   defaultSortColumn: string
+  createFieldDefaults?: Record<string, CreateDefaultResolver>
+  readOnly?: boolean
 }
 
 const crudBodySchema = z.record(z.string(), z.unknown()).default({})
@@ -49,7 +65,10 @@ const resources: CrudResourceConfig[] = [
       ativo: 'ativo'
     },
     sortableColumns: ['id', 'nome', 'codigo_convite', 'duracao_minutos', 'pausada', 'ativo', 'criado_em', 'atualizado_em'],
-    defaultSortColumn: 'criado_em'
+    defaultSortColumn: 'criado_em',
+    createFieldDefaults: {
+      dono_id: (fastify) => resolveAdminUserId(fastify)
+    }
   },
   {
     resource: 'configuracao',
@@ -129,6 +148,19 @@ const resources: CrudResourceConfig[] = [
     fieldMap: submissaoFieldMap,
     sortableColumns: ['id', 'sala_atividade_id', 'participante_id', 'submetido_em', 'pontuacao'],
     defaultSortColumn: 'submetido_em'
+  },
+  {
+    resource: 'usuarios',
+    table: 'user',
+    idColumn: 'id',
+    fieldMap: {
+      name: 'name',
+      email: 'email',
+      role: 'role'
+    },
+    sortableColumns: ['id', 'name', 'email', 'role', 'createdAt', 'updatedAt'],
+    defaultSortColumn: 'name',
+    readOnly: true
   }
 ]
 
@@ -142,7 +174,8 @@ const adminCrudRoutes: FastifyPluginAsyncZod = async (fastify) => {
   })
 
   for (const config of resources) {
-    const { resource, table, idColumn = 'id', fieldMap, sortableColumns, defaultSortColumn } = config
+    const { resource, table, idColumn = 'id', fieldMap, sortableColumns, defaultSortColumn, readOnly = false } = config
+    const quotedTable = quoteTable(table)
 
     fastify.get(
       `/${resource}`,
@@ -171,7 +204,7 @@ const adminCrudRoutes: FastifyPluginAsyncZod = async (fastify) => {
 
         if (ids.length > 0 && whereParts.length === 1) {
           const manyResult = await fastify.pg.query<DbRow>(
-            `SELECT * FROM ${table}${whereClause}`,
+            `SELECT * FROM ${quotedTable}${whereClause}`,
             whereValues
           )
           return manyResult.rows.map((row) => toApiRow(row, fieldMap))
@@ -184,13 +217,13 @@ const adminCrudRoutes: FastifyPluginAsyncZod = async (fastify) => {
         const sortDirection = order?.toLowerCase() === 'asc' ? 'ASC' : 'DESC'
 
         const countResult = await fastify.pg.query<{ count: string }>(
-          `SELECT COUNT(*)::text AS count FROM ${table}${whereClause}`,
+          `SELECT COUNT(*)::text AS count FROM ${quotedTable}${whereClause}`,
           whereValues
         )
         const total = Number.parseInt(countResult.rows[0]?.count ?? '0', 10)
 
         const listValues = [...whereValues]
-        let listSql = `SELECT * FROM ${table}${whereClause} ORDER BY ${quoteColumn(sortColumn)} ${sortDirection}`
+        let listSql = `SELECT * FROM ${quotedTable}${whereClause} ORDER BY ${quoteColumn(sortColumn)} ${sortDirection}`
         if (limit !== undefined && limit > 0) {
           listValues.push(limit)
           listSql += ` LIMIT $${listValues.length}`
@@ -212,7 +245,7 @@ const adminCrudRoutes: FastifyPluginAsyncZod = async (fastify) => {
       async (request) => {
         const { id } = request.params
         const result = await fastify.pg.query<DbRow>(
-          `SELECT * FROM ${table} WHERE ${quoteColumn(idColumn)}::text = $1`,
+          `SELECT * FROM ${quotedTable} WHERE ${quoteColumn(idColumn)}::text = $1`,
           [id]
         )
         if (result.rows.length === 0) httpError(404, `${resource} not found`)
@@ -220,17 +253,26 @@ const adminCrudRoutes: FastifyPluginAsyncZod = async (fastify) => {
       }
     )
 
+    if (!readOnly) {
     fastify.post(
       `/${resource}`,
       { schema: { body: crudBodySchema } },
       async (request, reply) => {
-        const payload = request.body
+        const payload = request.body ?? {}
         const dbPayload = toDbPayload(payload, fieldMap)
+
+        if (config.createFieldDefaults) {
+          for (const [dbColumn, resolver] of Object.entries(config.createFieldDefaults)) {
+            if (dbPayload[dbColumn] === undefined || dbPayload[dbColumn] === null || dbPayload[dbColumn] === '') {
+              dbPayload[dbColumn] = await resolver(fastify)
+            }
+          }
+        }
 
         const columns = Object.keys(dbPayload)
         const values = Object.values(dbPayload)
 
-        let sql = `INSERT INTO ${table}`
+        let sql = `INSERT INTO ${quotedTable}`
         if (columns.length === 0) {
           sql += ' DEFAULT VALUES RETURNING *'
         } else {
@@ -255,7 +297,7 @@ const adminCrudRoutes: FastifyPluginAsyncZod = async (fastify) => {
         const columns = Object.keys(dbPayload)
         if (columns.length === 0) {
           const unchanged = await fastify.pg.query<DbRow>(
-            `SELECT * FROM ${table} WHERE ${quoteColumn(idColumn)}::text = $1`,
+            `SELECT * FROM ${quotedTable} WHERE ${quoteColumn(idColumn)}::text = $1`,
             [id]
           )
           if (unchanged.rows.length === 0) httpError(404, `${resource} not found`)
@@ -265,7 +307,7 @@ const adminCrudRoutes: FastifyPluginAsyncZod = async (fastify) => {
         const assignments = columns.map((column, idx) => `${quoteColumn(column)} = $${idx + 1}`).join(', ')
         const values = [...Object.values(dbPayload), id]
         const result = await fastify.pg.query<DbRow>(
-          `UPDATE ${table} SET ${assignments} WHERE ${quoteColumn(idColumn)}::text = $${values.length} RETURNING *`,
+          `UPDATE ${quotedTable} SET ${assignments} WHERE ${quoteColumn(idColumn)}::text = $${values.length} RETURNING *`,
           values
         )
 
@@ -280,13 +322,14 @@ const adminCrudRoutes: FastifyPluginAsyncZod = async (fastify) => {
       async (request) => {
         const { id } = request.params
         const result = await fastify.pg.query<DbRow>(
-          `DELETE FROM ${table} WHERE ${quoteColumn(idColumn)}::text = $1 RETURNING *`,
+          `DELETE FROM ${quotedTable} WHERE ${quoteColumn(idColumn)}::text = $1 RETURNING *`,
           [id]
         )
         if (result.rows.length === 0) httpError(404, `${resource} not found`)
         return toApiRow(result.rows[0], fieldMap)
       }
     )
+    }
   }
 }
 

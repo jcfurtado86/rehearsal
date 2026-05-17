@@ -50,7 +50,7 @@ interface ChatStore {
 	setSalaSessionConstraints: (opts: {
 		pausada: boolean;
 		duracaoMinutos: number | null;
-		sessionStartedAtMs: number;
+		sessionStartedAtMs: number | null;
 		concluidoEm?: string | null;
 	}) => void;
 	setSalaPaused: (paused: boolean) => void;
@@ -85,12 +85,15 @@ function computeLocked(state: {
 	isSalaPaused: boolean;
 	isSessionTimeUp: boolean;
 	isAllAtividadesAnswered: boolean;
+	sessionDeadlineMs: number | null;
+	effectiveDuracaoMinutos: number;
 }): boolean {
 	return (
 		!state.isSessionReady ||
 		state.isSalaPaused ||
 		state.isSessionTimeUp ||
-		state.isAllAtividadesAnswered
+		state.isAllAtividadesAnswered ||
+		(state.effectiveDuracaoMinutos > 0 && state.sessionDeadlineMs == null)
 	);
 }
 
@@ -99,12 +102,15 @@ function computeAudioLocked(state: {
 	isSalaPaused: boolean;
 	isSessionTimeUp: boolean;
 	isAllAtividadesAnswered: boolean;
+	sessionDeadlineMs: number | null;
+	effectiveDuracaoMinutos: number;
 }): boolean {
 	return (
 		!state.isSessionReady ||
 		state.isSalaPaused ||
 		state.isSessionTimeUp ||
-		state.isAllAtividadesAnswered
+		state.isAllAtividadesAnswered ||
+		(state.effectiveDuracaoMinutos > 0 && state.sessionDeadlineMs == null)
 	);
 }
 
@@ -137,7 +143,9 @@ export const useChatStore = create<ChatStore>((set, get) => ({
 		const minutes = duracaoMinutos ?? DEFAULT_SESSION_MINUTES;
 		const deadline = isUnlimited
 			? null
-			: sessionStartedAtMs + minutes * 60 * 1000;
+			: sessionStartedAtMs == null
+				? null
+				: sessionStartedAtMs + minutes * 60 * 1000;
 		const isTimeUp =
 			Boolean(concluidoEm) ||
 			(deadline != null && Number.isFinite(deadline) && Date.now() >= deadline);

@@ -1,4 +1,3 @@
-import { normalizeApiBase } from "@talkora/shared";
 import type {
 	Atividade,
 	Avatar,
@@ -9,6 +8,7 @@ import type {
 	SalaConfiguracao,
 	Submissao,
 } from "@talkora/shared";
+import { normalizeApiBase } from "@talkora/shared";
 import type { Actor } from "./auth-session.server";
 
 /**
@@ -204,10 +204,11 @@ export async function submitSalaAtividade(
 
 export async function listParticipantes(
 	actor: Actor,
-	params: { usuarioId?: string } = {},
+	params: { usuarioId?: string; salaId?: string } = {},
 ) {
 	const query = new URLSearchParams();
 	if (params.usuarioId) query.set("usuarioId", params.usuarioId);
+	if (params.salaId) query.set("salaId", params.salaId);
 	const qs = query.toString();
 	const list = await internalRequest<Participante[]>(
 		actor,
@@ -226,17 +227,12 @@ export async function loadSalaBootstrap(actor: Actor, salaId: string) {
 
 	const sala = salaResult.status === "fulfilled" ? salaResult.value : null;
 	const configuracao =
-		configuracaoResult.status === "fulfilled"
-			? configuracaoResult.value
-			: null;
+		configuracaoResult.status === "fulfilled" ? configuracaoResult.value : null;
 	const atividades =
 		atividadesResult.status === "fulfilled" ? atividadesResult.value : [];
 
 	if (salaResult.status === "rejected") {
-		console.error(
-			"[loadSalaBootstrap] getSala failed:",
-			salaResult.reason,
-		);
+		console.error("[loadSalaBootstrap] getSala failed:", salaResult.reason);
 	}
 	if (configuracaoResult.status === "rejected") {
 		console.error(
@@ -251,9 +247,13 @@ export async function loadSalaBootstrap(actor: Actor, salaId: string) {
 		);
 	}
 
-	const participante = sala
-		? await ensureSalaParticipante(actor, salaId)
-		: null;
+	const participantes = sala
+		? await listParticipantes(actor, {
+				usuarioId: actor.userId,
+				salaId,
+			})
+		: [];
+	const participante = participantes[0] ?? null;
 	const avatar = configuracao?.avatarId
 		? await getAvatar(actor, configuracao.avatarId)
 		: null;

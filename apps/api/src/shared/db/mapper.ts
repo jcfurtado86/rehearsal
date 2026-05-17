@@ -2,6 +2,7 @@ export type DbRow = Record<string, unknown>
 export type FieldMap = Record<string, string>
 
 export const quoteColumn = (column: string): string => `"${column.replaceAll('"', '""')}"`
+export const quoteTable = (table: string): string => `"${table.replaceAll('"', '""')}"`
 
 export const toApiRow = (row: DbRow, fieldMap: FieldMap): DbRow => {
   const reverseMap = Object.entries(fieldMap).reduce<Record<string, string>>((acc, [apiField, dbField]) => {

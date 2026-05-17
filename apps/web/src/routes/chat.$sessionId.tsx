@@ -15,7 +15,10 @@ import {
 } from "@/components/ui/resizable";
 import { useRealtimeAudio } from "@/hooks/useRealtimeAudio";
 import { resolveBackgroundUrl } from "@/lib/backend-api";
-import { getOrCreateSession } from "@/server/chat.functions";
+import {
+	getOrCreateSession,
+	startSalaParticipanteFn,
+} from "@/server/chat.functions";
 import { useAudioStore } from "@/stores/audio-store";
 import { useAvatarStore } from "@/stores/avatar-store";
 import { useChatStore } from "@/stores/chat-store";
@@ -38,6 +41,7 @@ function ChatRoute() {
 	const hydrateSession = useChatStore((s) => s.hydrateSession);
 	const isAudioPlayerReady = useAudioStore((s) => s.isAudioPlayerReady);
 	const isAudioLocked = useChatStore((s) => s.isAudioLocked);
+	const isSessionReady = useChatStore((s) => s.isSessionReady);
 
 	useEffect(() => {
 		if (params.sessionId === sessionData.sessionId) return;
@@ -71,16 +75,68 @@ function ChatRoute() {
 				: "/bg2.png";
 		useAvatarStore.getState().setAvatarVisual(modelPath, bg);
 
+		const entrouEmMs =
+			typeof bootstrap?.participante?.entrouEm === "string"
+				? new Date(bootstrap.participante.entrouEm).getTime()
+				: null;
 		useChatStore.getState().setSalaSessionConstraints({
 			pausada: Boolean(sala.pausada),
 			duracaoMinutos: sala.duracaoMinutos,
 			sessionStartedAtMs:
-				typeof bootstrap?.participante?.entrouEm === "string"
-					? new Date(bootstrap.participante.entrouEm).getTime()
-					: Date.now(),
+				entrouEmMs != null && Number.isFinite(entrouEmMs) ? entrouEmMs : null,
 			concluidoEm: bootstrap?.participante?.concluidoEm ?? null,
 		});
 	}, [sessionData.bootstrap]);
+
+	useEffect(() => {
+		if (isAtividadeView || !isSessionReady || !isAudioPlayerReady) return;
+
+		const sala = sessionData.bootstrap?.sala;
+		if (!sala) return;
+
+		const currentState = useChatStore.getState();
+		if (
+			currentState.sessionDeadlineMs != null ||
+			currentState.effectiveDuracaoMinutos === 0
+		) {
+			return;
+		}
+
+		let cancelled = false;
+		void startSalaParticipanteFn({ data: { sessionId: sessionData.sessionId } })
+			.then((participante) => {
+				if (cancelled) return;
+				const entrouEmMs =
+					typeof participante?.entrouEm === "string"
+						? new Date(participante.entrouEm).getTime()
+						: null;
+				useChatStore.getState().setSalaSessionConstraints({
+					pausada: Boolean(sala.pausada),
+					duracaoMinutos: sala.duracaoMinutos,
+					sessionStartedAtMs:
+						entrouEmMs != null && Number.isFinite(entrouEmMs)
+							? entrouEmMs
+							: Date.now(),
+					concluidoEm: participante?.concluidoEm ?? null,
+				});
+			})
+			.catch((error) => {
+				console.error(
+					"[ChatRoute] Failed to start participante session:",
+					error,
+				);
+			});
+
+		return () => {
+			cancelled = true;
+		};
+	}, [
+		isAtividadeView,
+		isAudioPlayerReady,
+		isSessionReady,
+		sessionData.bootstrap?.sala,
+		sessionData.sessionId,
+	]);
 
 	useEffect(() => {
 		return () => {

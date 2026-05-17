@@ -23,6 +23,9 @@ export function useRealtimePlayback({
 	const analyserRef = useRef<AnalyserNode | null>(null);
 	const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const activityCheckRef = useRef<ReturnType<typeof setInterval> | null>(null);
+	const lipsyncRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+		null,
+	);
 	const lastActivityRef = useRef<number>(0);
 
 	const applyOutputVolume = useCallback((value: number) => {
@@ -133,7 +136,8 @@ export function useRealtimePlayback({
 				.then(() => console.log("[Audio] Hidden audio playback started"))
 				.catch((err) => console.warn("[Audio] Autoplay blocked:", err));
 
-			const connectNow = () => {
+			const connectNow = async () => {
+				await initLipsync();
 				const ok = connectAudioToLipsync(audioEl);
 				if (!ok) {
 					console.warn(
@@ -142,9 +146,16 @@ export function useRealtimePlayback({
 				}
 			};
 
-			connectNow();
+			void connectNow();
 			audioEl.addEventListener("loadedmetadata", connectNow, { once: true });
 			audioEl.addEventListener("canplay", connectNow, { once: true });
+			if (lipsyncRetryTimerRef.current) {
+				clearTimeout(lipsyncRetryTimerRef.current);
+			}
+			lipsyncRetryTimerRef.current = setTimeout(() => {
+				lipsyncRetryTimerRef.current = null;
+				void connectNow();
+			}, 500);
 
 			setTimeout(() => startAudioMonitor(), 500);
 		},
@@ -153,6 +164,10 @@ export function useRealtimePlayback({
 
 	const resetPlayback = useCallback(() => {
 		stopAudioMonitor();
+		if (lipsyncRetryTimerRef.current) {
+			clearTimeout(lipsyncRetryTimerRef.current);
+			lipsyncRetryTimerRef.current = null;
+		}
 		if (audioCtxRef.current) {
 			audioCtxRef.current.close().catch(() => {});
 			audioCtxRef.current = null;

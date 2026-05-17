@@ -1,24 +1,25 @@
-import { createServerFn } from "@tanstack/react-start";
 import type { RespostaAtividade } from "@talkora/shared";
+import { createServerFn } from "@tanstack/react-start";
 import { isDebugAIModeServer } from "@/config/debug";
 import { getServerEnv } from "@/config/env";
-import { requireActor } from "./auth-session.server";
-import {
-	concluirSalaParticipante,
-	createSalaMensagem,
-	getSalaByCodigoConvite,
-	listSalaMensagens,
-	listSalaSubmissoes,
-	loadSalaBootstrap,
-	submitSalaAtividade,
-} from "./internal-api.server";
 import {
 	buildRealtimeSessionConfig,
 	DEFAULT_SYSTEM_PROMPT,
 	generateAssistantText,
 	toRealtimeApiSession,
 } from "./ai.server";
+import { requireActor } from "./auth-session.server";
 import { createMockChatResponse } from "./debug/mock-ai.server";
+import {
+	concluirSalaParticipante,
+	createSalaMensagem,
+	ensureSalaParticipante,
+	getSalaByCodigoConvite,
+	listSalaMensagens,
+	listSalaSubmissoes,
+	loadSalaBootstrap,
+	submitSalaAtividade,
+} from "./internal-api.server";
 
 export type ChatMessage = {
 	id: string;
@@ -219,6 +220,13 @@ export const listSalaSubmissoesFn = createServerFn({ method: "POST" })
 	.handler(async ({ data }) => {
 		const actor = await requireActor();
 		return listSalaSubmissoes(actor, data.sessionId);
+	});
+
+export const startSalaParticipanteFn = createServerFn({ method: "POST" })
+	.inputValidator((input: { sessionId: string }) => input)
+	.handler(async ({ data }) => {
+		const actor = await requireActor();
+		return ensureSalaParticipante(actor, data.sessionId);
 	});
 
 export const submitSalaAtividadeFn = createServerFn({ method: "POST" })
